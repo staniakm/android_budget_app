@@ -2,6 +2,7 @@ package com.example.internetapi.repository
 
 import com.example.internetapi.api.BondApiHelper
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.UpdateBondRatesRequest
 import javax.inject.Inject
 
 class BondRepository @Inject constructor(
@@ -9,4 +10,5 @@ class BondRepository @Inject constructor(
 ) {
     suspend fun getBonds() = apiHelper.getBonds()
     suspend fun createBond(request: CreateBondRequest) = apiHelper.createBond(request)
+    suspend fun updateRates(id: Long, request: UpdateBondRatesRequest) = apiHelper.updateRates(id, request)
 }

@@ -7,9 +7,12 @@ import com.example.internetapi.api.BondApiHelper
 import com.example.internetapi.api.Resource
 import com.example.internetapi.models.BondDetails
 import com.example.internetapi.models.BondPeriod
+import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
+import com.example.internetapi.models.BondValuation
 import com.example.internetapi.models.CreateBondRequest
 import com.example.internetapi.models.Status
+import com.example.internetapi.models.UpdateBondRatesRequest
 import com.example.internetapi.repository.BondRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +50,8 @@ class BondViewModelTest {
         earlyRedemptionFee = BigDecimal("1.00"),
         deductFromAccount = true
     )
+
+    private val ratesRequest = UpdateBondRatesRequest(listOf(BondRate(2, BigDecimal("4.10"))))
 
     @Before
     fun setUp() {
@@ -92,6 +97,26 @@ class BondViewModelTest {
         assertEquals("Bond has already matured", viewModel.createBond(request).awaitUntilStatus(Status.ERROR).message)
     }
 
+    @Test
+    fun updateRates_emitsLoadingThenUpdatedBond() {
+        val result = viewModel.updateRates(7, ratesRequest)
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        assertEquals(bond, result.awaitUntilStatus(Status.SUCCESS).data)
+        assertEquals(listOf(7L to ratesRequest), helper.updated)
+    }
+
+    @Test
+    fun updateRates_emitsApiMessageOnError() {
+        helper.failWith("Period 2 is already settled")
+
+        assertEquals(
+            "Period 2 is already settled",
+            viewModel.updateRates(7, ratesRequest).awaitUntilStatus(Status.ERROR).message
+        )
+    }
+
     private fun <T> LiveData<Resource<T>>.awaitUntilStatus(target: Status): Resource<T> {
         var result: Resource<T>? = null
         val latch = CountDownLatch(1)
@@ -123,13 +148,15 @@ private val bond = BondDetails(
     recordedDate = "2026-12-26",
     margin = null,
     earlyRedemptionFee = BigDecimal("1.00"),
-    periods = listOf(BondPeriod(1, "2026-12-10", "2027-12-10", BigDecimal("4.40")))
+    periods = listOf(BondPeriod(1, "2026-12-10", "2027-12-10", BigDecimal("4.40"))),
+    valuation = BondValuation("2026-12-26", BigDecimal("0.57"), BigDecimal("300.57"), false, null)
 )
 
 private class FakeBondApiHelper : BondApiHelper {
     /** Holds responses back until completed, so LOADING can be observed. */
     val release = CompletableDeferred<Unit>()
     val created = mutableListOf<CreateBondRequest>()
+    val updated = mutableListOf<Pair<Long, UpdateBondRatesRequest>>()
     private var failure: String? = null
 
     fun failWith(message: String) {
@@ -141,6 +168,11 @@ private class FakeBondApiHelper : BondApiHelper {
 
     override suspend fun createBond(request: CreateBondRequest): Response<BondDetails> {
         created += request
+        return respond(bond)
+    }
+
+    override suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails> {
+        updated += id to request
         return respond(bond)
     }
 

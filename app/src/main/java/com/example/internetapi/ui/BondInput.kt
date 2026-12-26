@@ -1,8 +1,11 @@
 package com.example.internetapi.ui
 
 import com.example.internetapi.R
+import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.UpdateBondRatesRequest
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -67,6 +70,35 @@ data class BondForm(
 fun bondPurchaseAmount(quantity: String, purchasePrice: String): BigDecimal? {
     val parsedQuantity = parseQuantity(quantity) ?: return null
     return parsePrice(purchasePrice)?.multiply(parsedQuantity)
+}
+
+/** Collects the changed rates. Keys of [texts] are period numbers. */
+fun bondRatesInput(
+    bond: BondDetails,
+    today: LocalDate,
+    texts: Map<Int, String>
+): DepositInput<UpdateBondRatesRequest> {
+    val rates = mutableListOf<BondRate>()
+    for (period in bond.editablePeriods(today)) {
+        val text = texts[period.number] ?: continue
+        val saved = period.annualRate
+        if (text.isBlank()) {
+            if (saved == null) continue
+            return DepositInput.Invalid(R.string.error_bond_rate_removed)
+        }
+        if (saved != null && parseDecimal(text, Int.MAX_VALUE)?.compareTo(saved) == 0) continue
+        val rate = parseDecimal(text, 4)?.takeIf { it <= MAX_PERCENT }
+            ?: return DepositInput.Invalid(R.string.error_deposit_rate)
+        if (period.number > 1 && bond.margin != null && rate < bond.margin) {
+            return DepositInput.Invalid(R.string.error_bond_rate_below_margin)
+        }
+        rates += BondRate(period.number, rate)
+    }
+    return if (rates.isEmpty()) {
+        DepositInput.Invalid(R.string.error_bond_rates_unchanged)
+    } else {
+        DepositInput.Valid(UpdateBondRatesRequest(rates))
+    }
 }
 
 private fun parseQuantity(text: String): BigDecimal? =

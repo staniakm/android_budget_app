@@ -22,6 +22,27 @@ data class BondPeriod(
     val annualRate: BigDecimal?
 )
 
+/** Amounts are totals for all bonds of the purchase. Profits may be negative. */
+data class BondRedemption(
+    /** False when an early redemption is not allowed today. The amounts are still given. */
+    val available: Boolean,
+    val deduction: BigDecimal,
+    val grossProfit: BigDecimal,
+    val tax: BigDecimal,
+    val netProfit: BigDecimal,
+    val payout: BigDecimal
+)
+
+data class BondValuation(
+    val date: String,
+    val accruedInterest: BigDecimal,
+    val currentValue: BigDecimal,
+    /** True when a missing period rate was replaced by the last known one. */
+    val estimated: Boolean,
+    /** Null when the bond has already matured. */
+    val ifRedeemedToday: BondRedemption?
+)
+
 data class BondDetails(
     val id: Long,
     val accountId: Int,
@@ -37,11 +58,20 @@ data class BondDetails(
     val margin: BigDecimal?,
     /** Per single bond. */
     val earlyRedemptionFee: BigDecimal?,
-    val periods: List<BondPeriod>
+    val periods: List<BondPeriod>,
+    val valuation: BondValuation
 ) {
     /** Null when the bond has already matured. */
     fun currentPeriod(today: LocalDate): BondPeriod? =
         periods.firstOrNull { today >= LocalDate.parse(it.startDate) && today < LocalDate.parse(it.endDate) }
+
+    /** Periods whose rate may be entered or corrected. */
+    fun editablePeriods(today: LocalDate): List<BondPeriod> {
+        if (BondType.values().none { it.name == type && it.hasMargin }) return emptyList()
+        // The API rejects rates of later periods, because they are not announced yet.
+        val firstTooLate = today.withDayOfMonth(1).plusMonths(2)
+        return periods.filter { LocalDate.parse(it.startDate) < firstTooLate }
+    }
 }
 
 /** Null fields are left out of the JSON, so the API applies its defaults. */
@@ -56,3 +86,8 @@ data class CreateBondRequest(
     val purchaseDate: String? = null,
     val deductFromAccount: Boolean? = null
 )
+
+/** The rate is the full annual percent, including the margin. */
+data class BondRate(val number: Int, val annualRate: BigDecimal)
+
+data class UpdateBondRatesRequest(val rates: List<BondRate>)

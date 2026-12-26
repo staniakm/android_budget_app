@@ -1,8 +1,13 @@
 package com.example.internetapi.ui
 
 import com.example.internetapi.R
+import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.BondPeriod
+import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
+import com.example.internetapi.models.BondValuation
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.UpdateBondRatesRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,6 +31,30 @@ class BondInputTest {
     private val invalidQuantities =
         listOf("", " ", "0", "-1", "1.0", "1,5", "1e3", "abc", "1000001", "4294967297", "99999999999999999999")
     private val invalidPrices = listOf("", " ", "0", "0,00", "-1", "100,01", "99,900", "x")
+
+    /** Periods 1-4 are editable today, period 5 is not. */
+    private val savedBond = BondDetails(
+        id = 7,
+        accountId = 2,
+        type = "ROR",
+        series = "ROR1027",
+        quantity = 100,
+        nominalValue = BigDecimal("10000.00"),
+        purchasePrice = BigDecimal("100.00"),
+        purchaseDate = "2026-10-15",
+        maturityDate = "2027-10-15",
+        recordedDate = "2026-10-15",
+        margin = BigDecimal("1.5000"),
+        earlyRedemptionFee = BigDecimal("0.50"),
+        periods = listOf(
+            BondPeriod(1, "2026-10-15", "2026-11-15", BigDecimal("4.1000")),
+            BondPeriod(2, "2026-11-15", "2026-12-15", BigDecimal("4.2500")),
+            BondPeriod(3, "2026-12-15", "2027-01-15", null),
+            BondPeriod(4, "2027-01-15", "2027-02-15", null),
+            BondPeriod(5, "2027-02-15", "2027-03-15", null)
+        ),
+        valuation = BondValuation("2026-12-26", BigDecimal("12.00"), BigDecimal("10012.00"), true, null)
+    )
 
     @Test
     fun validForm_buildsRequest() {
@@ -168,6 +197,74 @@ class BondInputTest {
         }
         invalidQuantities.forEach { assertNull(it, bondPurchaseAmount(it, "100")) }
         invalidPrices.forEach { assertNull(it, bondPurchaseAmount("1", it)) }
+    }
+
+    @Test
+    fun ratesInput_sendsOnlyChangedRatesInPeriodOrder() {
+        assertRates(
+            listOf(1 to "5.1234", 3 to "4", 4 to "3.75"),
+            mapOf(4 to "3,75", 3 to " 4 ", 2 to "4,25", 1 to "5,1234")
+        )
+    }
+
+    @Test
+    fun ratesInput_rejectsTextsWithoutAnyChange() {
+        listOf(
+            emptyMap<Int, String>(),
+            mapOf(1 to "4,1", 2 to "4,2500"),
+            mapOf(3 to "", 4 to " ")
+        ).forEach { assertInvalidRates(R.string.error_bond_rates_unchanged, it) }
+        assertEquals(
+            DepositInput.Invalid(R.string.error_bond_rates_unchanged),
+            bondRatesInput(savedBond.copy(type = "TOS"), today, mapOf(1 to "5"))
+        )
+    }
+
+    @Test
+    fun ratesInput_ignoresPeriodsThatCannotBeEditedYet() {
+        assertInvalidRates(R.string.error_bond_rates_unchanged, mapOf(5 to "5", 99 to "5"))
+        assertRates(listOf(3 to "4"), mapOf(3 to "4", 5 to "x"))
+        assertRates(listOf(5 to "5"), mapOf(5 to "5"), LocalDate.of(2027, 1, 1))
+    }
+
+    @Test
+    fun ratesInput_rejectsRemovedRate() {
+        listOf("", " ").forEach {
+            assertInvalidRates(R.string.error_bond_rate_removed, mapOf(1 to it))
+        }
+    }
+
+    @Test
+    fun ratesInput_checksRateLimits() {
+        listOf("-1", "100,0001", "1,23456", "x").forEach {
+            assertInvalidRates(R.string.error_deposit_rate, mapOf(1 to it))
+            assertInvalidRates(R.string.error_deposit_rate, mapOf(3 to it))
+        }
+        assertRates(listOf(1 to "0", 3 to "100"), mapOf(1 to "0", 3 to "100"))
+    }
+
+    @Test
+    fun ratesInput_checksMarginFromSecondPeriod() {
+        listOf(2, 3).forEach {
+            assertInvalidRates(R.string.error_bond_rate_below_margin, mapOf(it to "1,4999"))
+        }
+        assertRates(listOf(1 to "1.4999", 2 to "1.5", 3 to "1.5"), mapOf(1 to "1,4999", 2 to "1,5", 3 to "1,5"))
+    }
+
+    @Test
+    fun ratesInput_reportsFirstFailureInPeriodOrder() {
+        assertInvalidRates(R.string.error_deposit_rate, mapOf(3 to "1", 2 to "", 1 to "x"))
+        assertInvalidRates(R.string.error_bond_rate_removed, mapOf(4 to "x", 3 to "1", 2 to "", 1 to "5"))
+        assertInvalidRates(R.string.error_bond_rate_below_margin, mapOf(4 to "x", 3 to "1", 1 to "5"))
+    }
+
+    private fun assertRates(expected: List<Pair<Int, String>>, texts: Map<Int, String>, date: LocalDate = today) {
+        val request = UpdateBondRatesRequest(expected.map { (number, rate) -> BondRate(number, BigDecimal(rate)) })
+        assertEquals(texts.toString(), DepositInput.Valid(request), bondRatesInput(savedBond, date, texts))
+    }
+
+    private fun assertInvalidRates(message: Int, texts: Map<Int, String>) {
+        assertEquals(texts.toString(), DepositInput.Invalid(message), bondRatesInput(savedBond, today, texts))
     }
 
     private fun request(form: BondForm): CreateBondRequest =

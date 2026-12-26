@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.Card
 import androidx.compose.material.DropdownMenu
@@ -59,10 +61,12 @@ internal fun <T> InvestmentList(
     items: List<T>?,
     emptyMessage: Int,
     key: (T) -> Any,
+    state: LazyListState = rememberLazyListState(),
     card: @Composable (T) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = state,
         contentPadding = PaddingValues(
             start = InvestmentDefaults.ScreenPadding,
             top = InvestmentDefaults.ScreenPadding,
@@ -177,13 +181,24 @@ private fun accountOption(account: Account): String =
 
 @Composable
 internal fun DecimalField(label: Int, value: String, enabled: Boolean, onValueChange: (String) -> Unit) {
+    DecimalField(label = stringResource(id = label), value = value, enabled = enabled, onValueChange = onValueChange)
+}
+
+@Composable
+internal fun DecimalField(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onValueChange: (String) -> Unit
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         singleLine = true,
-        label = { Text(text = stringResource(id = label)) },
+        label = { Text(text = label) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     )
 }

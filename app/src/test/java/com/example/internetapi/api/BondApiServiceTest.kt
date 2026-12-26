@@ -2,8 +2,12 @@ package com.example.internetapi.api
 
 import com.example.internetapi.models.BondDetails
 import com.example.internetapi.models.BondPeriod
+import com.example.internetapi.models.BondRate
+import com.example.internetapi.models.BondRedemption
 import com.example.internetapi.models.BondType
+import com.example.internetapi.models.BondValuation
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.UpdateBondRatesRequest
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -75,6 +79,46 @@ class BondApiServiceTest {
         )
     }
 
+    @Test
+    fun getBonds_readsNegativeProfitAndMissingRedemption() = runBlocking {
+        val bonds = helper("[$LOSS_JSON,$MATURED_JSON]").getBonds().body()!!
+
+        val loss = BondValuation(
+            date = "2026-12-26",
+            accruedInterest = BigDecimal("12.00"),
+            currentValue = BigDecimal("10012.00"),
+            estimated = true,
+            ifRedeemedToday = BondRedemption(
+                available = true,
+                deduction = BigDecimal("50.00"),
+                grossProfit = BigDecimal("-38.00"),
+                tax = BigDecimal("0.00"),
+                netProfit = BigDecimal("-38.00"),
+                payout = BigDecimal("9962.00")
+            )
+        )
+        val matured = BondValuation(
+            date = "2026-12-26",
+            accruedInterest = BigDecimal("13.20"),
+            currentValue = BigDecimal("313.20"),
+            estimated = false,
+            ifRedeemedToday = null
+        )
+        assertEquals(listOf(loss, matured), bonds.map { it.valuation })
+    }
+
+    @Test
+    fun updateRates_sendsRatesOfBondAndReadsUpdatedBond() = runBlocking {
+        val bond = helper(COI_JSON).updateRates(
+            7,
+            UpdateBondRatesRequest(listOf(BondRate(2, BigDecimal("4.10")), BondRate(3, BigDecimal("3.7525"))))
+        ).body()
+
+        assertRequest("PUT", "/api/bonds/7/rates")
+        assertBody("""{"rates":[{"number":2,"annualRate":4.10},{"number":3,"annualRate":3.7525}]}""")
+        assertEquals(coiBond, bond)
+    }
+
     private fun assertRequest(method: String, path: String) {
         assertEquals(method, sentRequest.method)
         assertEquals(path, sentRequest.url.encodedPath)
@@ -108,19 +152,30 @@ class BondApiServiceTest {
     }
 
     private companion object {
-        const val TOS_JSON = """{"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,
+        const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,
             "purchasePrice":100.00,"nominalValue":300.00,"purchaseDate":"2026-12-10","maturityDate":"2029-12-10",
             "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"periods":[
             {"number":1,"startDate":"2026-12-10","endDate":"2027-12-10","annualRate":4.40},
             {"number":2,"startDate":"2027-12-10","endDate":"2028-12-10","annualRate":4.40},
-            {"number":3,"startDate":"2028-12-10","endDate":"2029-12-10","annualRate":4.40}]}"""
+            {"number":3,"startDate":"2028-12-10","endDate":"2029-12-10","annualRate":4.40}]"""
+        const val TOS_JSON = """{$TOS_FIELDS,"valuation":{"date":"2026-12-26","accruedInterest":0.57,
+            "currentValue":300.57,"estimated":false,"ifRedeemedToday":{"available":true,"deduction":0.57,
+            "grossProfit":0.00,"tax":0.00,"netProfit":0.00,"payout":300.00}}}"""
+        const val LOSS_JSON = """{$TOS_FIELDS,"valuation":{"date":"2026-12-26","accruedInterest":12.00,
+            "currentValue":10012.00,"estimated":true,"ifRedeemedToday":{"available":true,"deduction":50.00,
+            "grossProfit":-38.00,"tax":0.00,"netProfit":-38.00,"payout":9962.00}}}"""
+        const val MATURED_JSON = """{$TOS_FIELDS,"valuation":{"date":"2026-12-26","accruedInterest":13.20,
+            "currentValue":313.20,"estimated":false,"ifRedeemedToday":null}}"""
         const val COI_JSON = """{"id":2,"accountId":1,"type":"COI","series":"COI1230","quantity":50,
             "purchasePrice":99.90,"nominalValue":5000.00,"purchaseDate":"2026-12-26","maturityDate":"2030-12-26",
             "recordedDate":"2026-12-26","margin":1.50,"earlyRedemptionFee":2.00,"periods":[
             {"number":1,"startDate":"2026-12-26","endDate":"2027-12-26","annualRate":4.75},
             {"number":2,"startDate":"2027-12-26","endDate":"2028-12-26","annualRate":null},
             {"number":3,"startDate":"2028-12-26","endDate":"2029-12-26","annualRate":null},
-            {"number":4,"startDate":"2029-12-26","endDate":"2030-12-26","annualRate":null}]}"""
+            {"number":4,"startDate":"2029-12-26","endDate":"2030-12-26","annualRate":null}],
+            "valuation":{"date":"2026-12-26","accruedInterest":0.00,"currentValue":5000.00,"estimated":false,
+            "ifRedeemedToday":{"available":false,"deduction":0.00,"grossProfit":5.00,"tax":0.95,"netProfit":4.05,
+            "payout":4999.05}}}"""
 
         val tosBond = BondDetails(
             id = 1,
@@ -139,6 +194,20 @@ class BondApiServiceTest {
                 BondPeriod(1, "2026-12-10", "2027-12-10", BigDecimal("4.40")),
                 BondPeriod(2, "2027-12-10", "2028-12-10", BigDecimal("4.40")),
                 BondPeriod(3, "2028-12-10", "2029-12-10", BigDecimal("4.40"))
+            ),
+            valuation = BondValuation(
+                date = "2026-12-26",
+                accruedInterest = BigDecimal("0.57"),
+                currentValue = BigDecimal("300.57"),
+                estimated = false,
+                ifRedeemedToday = BondRedemption(
+                    available = true,
+                    deduction = BigDecimal("0.57"),
+                    grossProfit = BigDecimal("0.00"),
+                    tax = BigDecimal("0.00"),
+                    netProfit = BigDecimal("0.00"),
+                    payout = BigDecimal("300.00")
+                )
             )
         )
         val coiBond = BondDetails(
@@ -159,6 +228,20 @@ class BondApiServiceTest {
                 BondPeriod(2, "2027-12-26", "2028-12-26", null),
                 BondPeriod(3, "2028-12-26", "2029-12-26", null),
                 BondPeriod(4, "2029-12-26", "2030-12-26", null)
+            ),
+            valuation = BondValuation(
+                date = "2026-12-26",
+                accruedInterest = BigDecimal("0.00"),
+                currentValue = BigDecimal("5000.00"),
+                estimated = false,
+                ifRedeemedToday = BondRedemption(
+                    available = false,
+                    deduction = BigDecimal("0.00"),
+                    grossProfit = BigDecimal("5.00"),
+                    tax = BigDecimal("0.95"),
+                    netProfit = BigDecimal("4.05"),
+                    payout = BigDecimal("4999.05")
+                )
             )
         )
     }

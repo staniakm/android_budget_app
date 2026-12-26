@@ -169,4 +169,22 @@
     <string name="error_bond_margin">Marża musi wynosić od 0 do 100 i mieć najwyżej 4 miejsca po przecinku</string>
     <string name="error_bond_fee">Opłata musi wynosić od 0 do 100 zł i mieć najwyżej 2 miejsca po przecinku</string>
     <string name="error_bond_purchase_date">Data zakupu nie może być w przyszłości</string>
+    <string name="bond_current_value">Wartość na dziś</string>
+    <string name="bond_current_value_estimated">Wartość na dziś (szacunek)</string>
+    <string name="bond_estimated_hint">Szacunek: brakuje oprocentowania okresu, więc użyto ostatniego znanego.</string>
+    <string name="bond_accrued">Narosłe odsetki brutto</string>
+    <string name="bond_if_redeemed_today">Wcześniejszy wykup dziś</string>
+    <string name="bond_deduction">Potrącenie</string>
+    <string name="bond_gross_profit">Zysk brutto</string>
+    <string name="bond_payout">Kwota na konto</string>
+    <string name="bond_redemption_unavailable">Dziś wcześniejszy wykup nie jest możliwy. Kwoty są tylko poglądowe.</string>
+    <string name="bond_edit_rates">Oprocentowanie okresów</string>
+    <string name="bond_rates_title">Oprocentowanie %1$s</string>
+    <string name="bond_rates_hint">Wpisz pełny procent roczny, razem z marżą. Zapisane wartości można poprawić, ale nie usunąć.</string>
+    <string name="bond_rate_period">Okres %1$d, od %2$s (%%)</string>
+    <string name="success_bond_rates">Oprocentowanie zostało zapisane</string>
+    <string name="error_bond_rates">Nie udało się zapisać oprocentowania: %1$s</string>
+    <string name="error_bond_rate_removed">Zapisanego oprocentowania nie można usunąć, można je tylko poprawić</string>
+    <string name="error_bond_rate_below_margin">Oprocentowanie od drugiego okresu nie może być niższe niż marża</string>
+    <string name="error_bond_rates_unchanged">Nie zmieniono żadnego oprocentowania</string>
 </resources>

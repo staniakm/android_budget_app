@@ -22,7 +22,8 @@ class BondDetailsTest {
         recordedDate = "2026-03-31",
         margin = BigDecimal("0.00"),
         earlyRedemptionFee = BigDecimal("0.50"),
-        periods = listOf(first, second)
+        periods = listOf(first, second),
+        valuation = BondValuation("2026-04-10", BigDecimal("0.13"), BigDecimal("100.13"), false, null)
     )
 
     @Test
@@ -37,5 +38,45 @@ class BondDetailsTest {
         ).forEach { (today, expected) ->
             assertEquals(today, expected, bond.currentPeriod(LocalDate.parse(today)))
         }
+    }
+
+    @Test
+    fun editablePeriods_existOnlyForKnownTypesWithMargin() {
+        val today = LocalDate.of(2026, 4, 10)
+
+        listOf("ROR", "DOR", "COI", "EDO", "ROS", "ROD").forEach {
+            assertEquals(it, listOf(first, second), bond.copy(type = it).editablePeriods(today))
+        }
+        listOf("OTS", "TOS", "XYZ").forEach {
+            assertEquals(it, emptyList<BondPeriod>(), bond.copy(type = it).editablePeriods(today))
+        }
+    }
+
+    @Test
+    fun editablePeriods_startNoLaterThanEndOfNextMonth() {
+        // Today, the last start date that is included and the first one that is not.
+        listOf(
+            Triple("2026-12-01", "2027-01-31", "2027-02-01"),
+            Triple("2026-12-26", "2027-01-31", "2027-02-01"),
+            Triple("2026-12-31", "2027-01-31", "2027-02-01"),
+            Triple("2026-11-30", "2026-12-31", "2027-01-01"),
+            Triple("2027-01-31", "2027-02-28", "2027-03-01"),
+            Triple("2028-01-31", "2028-02-29", "2028-03-01"),
+            Triple("2027-02-28", "2027-03-31", "2027-04-01")
+        ).forEach { (today, included, excluded) ->
+            val editable = BondPeriod(1, included, "2040-01-01", null)
+            val tooEarly = BondPeriod(2, excluded, "2040-01-01", null)
+
+            assertEquals(
+                today,
+                listOf(editable),
+                bond.copy(periods = listOf(editable, tooEarly)).editablePeriods(LocalDate.parse(today))
+            )
+        }
+    }
+
+    @Test
+    fun editablePeriods_includeAllPeriodsAfterMaturity() {
+        assertEquals(listOf(first, second), bond.editablePeriods(LocalDate.of(2026, 12, 26)))
     }
 }

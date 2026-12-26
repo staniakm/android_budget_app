@@ -588,16 +588,23 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 - [x] Stage 1, step 2: implementation by another author, tests unchanged.
 - [x] Stage 1, step 3: verified through the UI on the local test API.
 - [x] Stage 1, step 4: checked by a separate verifier who wrote neither tests nor code; no functional defects found.
+- [x] Stage 2, step 1: tests for valuation and period rates written first by independent authors, together with the stage 1 test gaps found by the verifier.
+- [x] Stage 2, step 2: implementation by another author, tests unchanged.
+- [x] Stage 2, step 3: verified through the UI on the local test API.
+- [x] Stage 2, step 4: a separate verifier found that the rates dialog broke with many periods; it was replaced by a full-screen form, tests first. The form was rechecked by its author only, with a 24-period DOR.
+- [ ] Later stages (paused): early redemption, automatic payouts, deletion, protection against duplicate submissions, rates fetched by the API.
 
 ### Acceptance criteria
 - Series, maturity date and nominal value come from the API and are not calculated in the app.
 - Margin is asked for only when the type has one; the early redemption fee is not asked for OTS.
 - Account balances are reloaded after a purchase, and a purchase is never sent twice by a double tap.
 - API validation messages are visible to the user.
+- Valuation, tax and profit come from the API and are not calculated in the app; estimates are clearly marked.
 
 ### Risks and notes
 - The account is charged quantity x purchase price (100 PLN per bond by default, less for bonds bought through an exchange), while the nominal value is always quantity x 100 PLN.
 - Creating a bond has no idempotency key. After a timeout, check the list before submitting again.
+- The panel requires a backend that returns `valuation` for every bond, so deploy the backend first.
 - If the Activity is recreated while a purchase is pending (font size or language change), the pending state is lost and the form can be submitted again. The deposits panel works the same way.
 
 ---
