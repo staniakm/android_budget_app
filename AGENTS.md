@@ -28,6 +28,7 @@
 1. Do not use any Git commands for production code work.
 2. New files may be added to Git only in test-related work.
 3. Every new markdown/documentation file must be written in English.
+4. Exception to rules 1 and 2, for the treasury bonds work only: make a local commit after each completed step with passing tests. Add only that step's files, by name, including new production files. Never push.
 
 ## Operating Notes For Next Sessions
 

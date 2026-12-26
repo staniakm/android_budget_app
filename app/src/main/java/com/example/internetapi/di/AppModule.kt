@@ -77,6 +77,11 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideBondApiService(retrofit: Retrofit): BondApiService =
+        retrofit.create(BondApiService::class.java)
+
+    @Provides
+    @Singleton
     fun provideApiHelper(apiHelper: MediaApiHelperImpl): MediaApiHelper = apiHelper
 
     @Provides
@@ -102,5 +107,9 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDepositApiHelper(apiHelper: DepositApiHelperImpl): DepositApiHelper = apiHelper
+
+    @Provides
+    @Singleton
+    fun provideBondApiHelper(apiHelper: BondApiHelperImpl): BondApiHelper = apiHelper
 
 }

@@ -143,6 +143,9 @@ private fun MainScreen(
                 MenuCard(title = stringResource(id = R.string.start_menu_deposits)) {
                     context.startActivity(Intent(context, DepositActivity::class.java))
                 }
+                MenuCard(title = stringResource(id = R.string.start_menu_bonds)) {
+                    context.startActivity(Intent(context, BondActivity::class.java))
+                }
                 MenuCard(title = "Budżet") {
                     context.startActivity(Intent(context, BudgetActivity::class.java))
                 }

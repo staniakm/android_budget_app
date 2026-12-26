@@ -571,6 +571,37 @@ Manage term deposits through the `/api/deposits` endpoints of homeBudgetKotlinAp
 
 ---
 
+## TASK-30: Treasury bonds panel (P1)
+
+**Status:** IN PROGRESS
+
+### Goal
+Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
+
+### Scope
+- Stage 1: `BondActivity` with the list of owned bonds, the purchase form and the `Obligacje` main menu entry
+- Later stages: valuation and period rates, early redemption, automatic interest and redemption
+- Stage 1 excludes valuation and redemption
+
+### Iterative progress
+- [x] Stage 1, step 1: tests written first by an independent author; they fail against an empty skeleton.
+- [x] Stage 1, step 2: implementation by another author, tests unchanged.
+- [x] Stage 1, step 3: verified through the UI on the local test API.
+- [x] Stage 1, step 4: checked by a separate verifier who wrote neither tests nor code; no functional defects found.
+
+### Acceptance criteria
+- Series, maturity date and nominal value come from the API and are not calculated in the app.
+- Margin is asked for only when the type has one; the early redemption fee is not asked for OTS.
+- Account balances are reloaded after a purchase, and a purchase is never sent twice by a double tap.
+- API validation messages are visible to the user.
+
+### Risks and notes
+- The account is charged quantity x purchase price (100 PLN per bond by default, less for bonds bought through an exchange), while the nominal value is always quantity x 100 PLN.
+- Creating a bond has no idempotency key. After a timeout, check the list before submitting again.
+- If the Activity is recreated while a purchase is pending (font size or language change), the pending state is lost and the form can be submitted again. The deposits panel works the same way.
+
+---
+
 ## Suggested Execution Order
 
 1. TASK-01

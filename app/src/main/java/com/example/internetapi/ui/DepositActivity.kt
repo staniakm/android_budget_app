@@ -1,6 +1,5 @@
 package com.example.internetapi.ui
 
-import android.app.DatePickerDialog
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -9,29 +8,21 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
-import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.FloatingActionButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
-import androidx.compose.material.Switch
 import androidx.compose.material.Tab
 import androidx.compose.material.TabRow
 import androidx.compose.material.Text
@@ -55,15 +46,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LiveData
 import com.example.internetapi.R
 import com.example.internetapi.api.Resource
-import com.example.internetapi.config.MoneyFormatter
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.CloseDepositRequest
 import com.example.internetapi.models.ClosedDeposit
@@ -76,7 +64,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.ZoneId
 
 @AndroidEntryPoint
 class DepositActivity : AppCompatActivity() {
@@ -103,14 +90,6 @@ object DepositTestTags {
     const val Form = "depositForm"
     const val CloseConfirm = "depositCloseConfirm"
     const val AutoRenew = "depositAutoRenew"
-}
-
-private object DepositDefaults {
-    val ScreenPadding = 16.dp
-    val ItemSpacing = 12.dp
-    val CardPadding = 16.dp
-    val LineSpacing = 6.dp
-    val FabSpace = 88.dp
 }
 
 @Composable
@@ -303,7 +282,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                         }
                     }
                     if (selectedTab == 0) {
-                        DepositList(items = deposits, emptyMessage = R.string.deposits_empty_active, key = { it.id }) {
+                        InvestmentList(items = deposits, emptyMessage = R.string.deposits_empty_active, key = { it.id }) {
                             ActiveDepositCard(
                                 deposit = it,
                                 accountName = accountName(accounts, it.accountId),
@@ -318,7 +297,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                             )
                         }
                     } else {
-                        DepositList(items = closedDeposits, emptyMessage = R.string.deposits_empty_closed, key = { it.id }) {
+                        InvestmentList(items = closedDeposits, emptyMessage = R.string.deposits_empty_closed, key = { it.id }) {
                             ClosedDepositCard(deposit = it, accountName = accountName(accounts, it.accountId))
                         }
                     }
@@ -348,65 +327,11 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
     }
 }
 
-private fun BigDecimal.asMoney(): String = MoneyFormatter.df.format(this)
-
-@Composable
-private fun accountName(accounts: List<Account>, accountId: Int): String =
-    accounts.firstOrNull { it.id == accountId }?.name
-        ?: stringResource(id = R.string.deposit_account_unknown, accountId)
-
-@Composable
-private fun <T> DepositList(
-    items: List<T>?,
-    emptyMessage: Int,
-    key: (T) -> Any,
-    card: @Composable (T) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = DepositDefaults.ScreenPadding,
-            top = DepositDefaults.ScreenPadding,
-            end = DepositDefaults.ScreenPadding,
-            bottom = DepositDefaults.FabSpace
-        ),
-        verticalArrangement = Arrangement.spacedBy(DepositDefaults.ItemSpacing)
-    ) {
-        if (items != null && items.isEmpty()) {
-            item { Text(text = stringResource(id = emptyMessage)) }
-        }
-        items(items.orEmpty(), key = key) { card(it) }
-    }
-}
-
-@Composable
-private fun DepositCard(content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(DepositDefaults.CardPadding),
-            verticalArrangement = Arrangement.spacedBy(DepositDefaults.LineSpacing)
-        ) {
-            content()
-        }
-    }
-}
-
 @Composable
 private fun DepositHeader(name: String, accountName: String, amount: BigDecimal, annualRate: BigDecimal) {
     Text(text = name, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
     Text(text = stringResource(id = R.string.deposit_summary, amount.asMoney(), formatPercent(annualRate)))
     LabelValue(R.string.deposit_account, accountName)
-}
-
-@Composable
-private fun LabelValue(label: Int, value: String, bold: Boolean = false) {
-    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = stringResource(id = label), modifier = Modifier.weight(1f), fontWeight = weight)
-        Text(text = value, fontWeight = weight, textAlign = TextAlign.End)
-    }
 }
 
 @Composable
@@ -417,7 +342,7 @@ private fun ActiveDepositCard(
     onAutoRenewChange: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
-    DepositCard {
+    InvestmentCard {
         DepositHeader(deposit.name, accountName, deposit.amount, deposit.annualRate)
         LabelValue(R.string.deposit_start_date, deposit.startDate)
         LabelValue(R.string.deposit_end_date, deposit.endDate)
@@ -473,7 +398,7 @@ private fun ProfitColumn(
 
 @Composable
 private fun ClosedDepositCard(deposit: ClosedDeposit, accountName: String) {
-    DepositCard {
+    InvestmentCard {
         DepositHeader(deposit.name, accountName, deposit.amount, deposit.annualRate)
         LabelValue(R.string.deposit_start_date, deposit.startDate)
         LabelValue(R.string.deposit_end_date, deposit.endDate)
@@ -488,20 +413,6 @@ private fun ClosedDepositCard(deposit: ClosedDeposit, accountName: String) {
             ),
             fontWeight = FontWeight.Bold
         )
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    label: Int,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = stringResource(id = label), modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = modifier)
     }
 }
 
@@ -530,8 +441,8 @@ private fun DepositFormContent(
             .fillMaxSize()
             .testTag(DepositTestTags.Form)
             .verticalScroll(rememberScrollState())
-            .padding(DepositDefaults.ScreenPadding),
-        verticalArrangement = Arrangement.spacedBy(DepositDefaults.ItemSpacing)
+            .padding(InvestmentDefaults.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
     ) {
         Text(text = stringResource(id = R.string.deposit_add), style = MaterialTheme.typography.h5)
         OutlinedTextField(
@@ -603,85 +514,6 @@ private fun DepositFormContent(
 }
 
 @Composable
-private fun AccountSelector(accounts: List<Account>, selectedId: Int?, enabled: Boolean, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val selected = accounts.firstOrNull { it.id == selectedId }
-
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = stringResource(id = R.string.deposit_account), modifier = Modifier.weight(1f))
-        Box {
-            OutlinedButton(onClick = { expanded = true }, enabled = enabled && accounts.isNotEmpty()) {
-                Text(text = selected?.let { accountOption(it) } ?: stringResource(id = R.string.deposit_choose))
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                accounts.forEach { account ->
-                    DropdownMenuItem(onClick = {
-                        onSelect(account.id)
-                        expanded = false
-                    }) {
-                        Text(text = accountOption(account))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun accountOption(account: Account): String =
-    stringResource(id = R.string.deposit_account_option, account.name, account.moneyAmount.asMoney())
-
-@Composable
-private fun DecimalField(label: Int, value: String, enabled: Boolean, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled,
-        singleLine = true,
-        label = { Text(text = stringResource(id = label)) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-    )
-}
-
-@Composable
-private fun DateRow(
-    label: Int,
-    date: LocalDate?,
-    placeholder: Int,
-    enabled: Boolean,
-    initial: LocalDate,
-    onSelect: (LocalDate) -> Unit,
-    min: LocalDate? = null,
-    max: LocalDate? = null
-) {
-    val context = LocalContext.current
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = stringResource(id = label), modifier = Modifier.weight(1f))
-        OutlinedButton(
-            onClick = {
-                val shown = date ?: initial
-                DatePickerDialog(
-                    context,
-                    { _, year, month, day -> onSelect(LocalDate.of(year, month + 1, day)) },
-                    shown.year,
-                    shown.monthValue - 1,
-                    shown.dayOfMonth
-                ).apply {
-                    min?.let { datePicker.minDate = it.toEpochMillis() }
-                    max?.let { datePicker.maxDate = it.toEpochMillis() }
-                }.show()
-            },
-            enabled = enabled
-        ) {
-            Text(text = date?.toString() ?: stringResource(id = placeholder))
-        }
-    }
-}
-
-private fun LocalDate.toEpochMillis(): Long = atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-@Composable
 private fun CloseDepositDialog(
     deposit: DepositDetails,
     enabled: Boolean,
@@ -702,7 +534,7 @@ private fun CloseDepositDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(DepositDefaults.LineSpacing)
+                verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.LineSpacing)
             ) {
                 LabelValue(R.string.deposit_gross_interest, deposit.ifClosedToday.grossInterest.asMoney())
                 LabelValue(R.string.deposit_tax, deposit.ifClosedToday.tax.asMoney())

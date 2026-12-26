@@ -1,0 +1,226 @@
+package com.example.internetapi.ui
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.Card
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.OutlinedButton
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.Switch
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.internetapi.R
+import com.example.internetapi.config.MoneyFormatter
+import com.example.internetapi.models.Account
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.ZoneId
+
+internal object InvestmentDefaults {
+    val ScreenPadding = 16.dp
+    val ItemSpacing = 12.dp
+    val CardPadding = 16.dp
+    val LineSpacing = 6.dp
+    val FabSpace = 88.dp
+}
+
+internal fun BigDecimal.asMoney(): String = MoneyFormatter.df.format(this)
+
+@Composable
+internal fun accountName(accounts: List<Account>, accountId: Int): String =
+    accounts.firstOrNull { it.id == accountId }?.name
+        ?: stringResource(id = R.string.deposit_account_unknown, accountId)
+
+@Composable
+internal fun <T> InvestmentList(
+    items: List<T>?,
+    emptyMessage: Int,
+    key: (T) -> Any,
+    card: @Composable (T) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = InvestmentDefaults.ScreenPadding,
+            top = InvestmentDefaults.ScreenPadding,
+            end = InvestmentDefaults.ScreenPadding,
+            bottom = InvestmentDefaults.FabSpace
+        ),
+        verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
+    ) {
+        if (items != null && items.isEmpty()) {
+            item { Text(text = stringResource(id = emptyMessage)) }
+        }
+        items(items.orEmpty(), key = key) { card(it) }
+    }
+}
+
+@Composable
+internal fun InvestmentCard(content: @Composable () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(InvestmentDefaults.CardPadding),
+            verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.LineSpacing)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun LabelValue(label: Int, value: String, bold: Boolean = false) {
+    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = stringResource(id = label), modifier = Modifier.weight(1f), fontWeight = weight)
+        Text(text = value, fontWeight = weight, textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+internal fun SwitchRow(
+    label: Int,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = stringResource(id = label), modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = modifier)
+    }
+}
+
+@Composable
+internal fun AccountSelector(
+    accounts: List<Account>,
+    selectedId: Int?,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OptionSelector(
+        label = R.string.deposit_account,
+        options = accounts,
+        selected = accounts.firstOrNull { it.id == selectedId },
+        text = { accountOption(it) },
+        enabled = enabled,
+        onSelect = { onSelect(it.id) },
+        modifier = modifier
+    )
+}
+
+/** The [modifier] is applied to the button. */
+@Composable
+internal fun <T> OptionSelector(
+    label: Int,
+    options: List<T>,
+    selected: T?,
+    text: @Composable (T) -> String,
+    enabled: Boolean,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = stringResource(id = label), modifier = Modifier.weight(1f))
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                enabled = enabled && options.isNotEmpty(),
+                modifier = modifier
+            ) {
+                Text(text = selected?.let { text(it) } ?: stringResource(id = R.string.deposit_choose))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }) {
+                        Text(text = text(option))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun accountOption(account: Account): String =
+    stringResource(id = R.string.deposit_account_option, account.name, account.moneyAmount.asMoney())
+
+@Composable
+internal fun DecimalField(label: Int, value: String, enabled: Boolean, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = true,
+        label = { Text(text = stringResource(id = label)) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    )
+}
+
+@Composable
+internal fun DateRow(
+    label: Int,
+    date: LocalDate?,
+    placeholder: Int,
+    enabled: Boolean,
+    initial: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+    min: LocalDate? = null,
+    max: LocalDate? = null
+) {
+    val context = LocalContext.current
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = stringResource(id = label), modifier = Modifier.weight(1f))
+        OutlinedButton(
+            onClick = {
+                val shown = date ?: initial
+                DatePickerDialog(
+                    context,
+                    { _, year, month, day -> onSelect(LocalDate.of(year, month + 1, day)) },
+                    shown.year,
+                    shown.monthValue - 1,
+                    shown.dayOfMonth
+                ).apply {
+                    min?.let { datePicker.minDate = it.toEpochMillis() }
+                    max?.let { datePicker.maxDate = it.toEpochMillis() }
+                }.show()
+            },
+            enabled = enabled
+        ) {
+            Text(text = date?.toString() ?: stringResource(id = placeholder))
+        }
+    }
+}
+
+private fun LocalDate.toEpochMillis(): Long = atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()

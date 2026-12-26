@@ -70,6 +70,12 @@
             android:label="@string/start_menu_deposits"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ui.BondActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:label="@string/start_menu_bonds"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ui.AccountActivity"
             android:exported="false"
             android:label="Accounts" />

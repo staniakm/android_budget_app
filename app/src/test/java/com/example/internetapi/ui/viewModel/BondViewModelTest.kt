@@ -1,0 +1,151 @@
+package com.example.internetapi.ui.viewModel
+
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
+import com.example.internetapi.api.BondApiHelper
+import com.example.internetapi.api.Resource
+import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.BondPeriod
+import com.example.internetapi.models.BondType
+import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.Status
+import com.example.internetapi.repository.BondRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okhttp3.ResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import retrofit2.Response
+import java.math.BigDecimal
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BondViewModelTest {
+
+    @get:Rule
+    val instantTaskExecutorRule = InstantTaskExecutorRule()
+
+    private val mainThread = newSingleThreadContext("BondTestMain")
+    private val helper = FakeBondApiHelper()
+    private val viewModel = BondViewModel(BondRepository(helper))
+
+    private val request = CreateBondRequest(
+        accountId = 1,
+        type = BondType.TOS,
+        quantity = 3,
+        firstPeriodRate = BigDecimal("4.40"),
+        earlyRedemptionFee = BigDecimal("1.00"),
+        deductFromAccount = true
+    )
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainThread)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        mainThread.close()
+    }
+
+    @Test
+    fun getBonds_emitsLoadingThenBonds() {
+        val result = viewModel.getBonds()
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        assertEquals(listOf(bond), result.awaitUntilStatus(Status.SUCCESS).data)
+    }
+
+    @Test
+    fun createBond_emitsLoadingThenCreatedBond() {
+        val result = viewModel.createBond(request)
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        assertEquals(bond, result.awaitUntilStatus(Status.SUCCESS).data)
+        assertEquals(listOf(request), helper.created)
+    }
+
+    @Test
+    fun getBonds_emitsApiMessageOnError() {
+        helper.failWith("Service unavailable")
+
+        assertEquals("Service unavailable", viewModel.getBonds().awaitUntilStatus(Status.ERROR).message)
+    }
+
+    @Test
+    fun createBond_emitsApiMessageOnError() {
+        helper.failWith("Bond has already matured")
+
+        assertEquals("Bond has already matured", viewModel.createBond(request).awaitUntilStatus(Status.ERROR).message)
+    }
+
+    private fun <T> LiveData<Resource<T>>.awaitUntilStatus(target: Status): Resource<T> {
+        var result: Resource<T>? = null
+        val latch = CountDownLatch(1)
+        val observer = Observer<Resource<T>> { value ->
+            if (value.status == target) {
+                result = value
+                latch.countDown()
+            }
+        }
+
+        observeForever(observer)
+        val completed = latch.await(2, TimeUnit.SECONDS)
+        removeObserver(observer)
+        assertTrue("Timed out waiting for LiveData emissions", completed)
+        return result!!
+    }
+}
+
+private val bond = BondDetails(
+    id = 1,
+    accountId = 1,
+    type = "TOS",
+    series = "TOS1229",
+    quantity = 3,
+    nominalValue = BigDecimal("300.00"),
+    purchasePrice = BigDecimal("100.00"),
+    purchaseDate = "2026-12-10",
+    maturityDate = "2029-12-10",
+    recordedDate = "2026-12-26",
+    margin = null,
+    earlyRedemptionFee = BigDecimal("1.00"),
+    periods = listOf(BondPeriod(1, "2026-12-10", "2027-12-10", BigDecimal("4.40")))
+)
+
+private class FakeBondApiHelper : BondApiHelper {
+    /** Holds responses back until completed, so LOADING can be observed. */
+    val release = CompletableDeferred<Unit>()
+    val created = mutableListOf<CreateBondRequest>()
+    private var failure: String? = null
+
+    fun failWith(message: String) {
+        failure = """{"code":"BAD_REQUEST","message":"$message"}"""
+        release.complete(Unit)
+    }
+
+    override suspend fun getBonds(): Response<List<BondDetails>> = respond(listOf(bond))
+
+    override suspend fun createBond(request: CreateBondRequest): Response<BondDetails> {
+        created += request
+        return respond(bond)
+    }
+
+    private suspend fun <T> respond(value: T): Response<T> {
+        release.await()
+        return failure?.let { Response.error(400, ResponseBody.create(null, it)) } ?: Response.success(value)
+    }
+}

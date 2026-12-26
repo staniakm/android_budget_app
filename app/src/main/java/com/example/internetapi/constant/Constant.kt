@@ -8,6 +8,7 @@ object Constant {
     const val INVOICE = "invoice"
     const val SHOP = "shop"
     const val DEPOSITS = "deposits"
+    const val BONDS = "bonds"
 
     fun normalizeBaseUrl(raw: String?): String? {
         val trimmed = raw?.trim().orEmpty()
