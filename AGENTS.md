@@ -4,7 +4,7 @@
 
 - Project: Android app (`InternetApi`) using Kotlin + Hilt + Compose (Material 1).
 - Most former Activity XML screens were migrated to Compose.
-- Build is currently validated with JDK 11 in this environment (`:app:compileDebugKotlin` passes).
+- Build requires JDK 17 and is validated with it in this environment (`:app:compileDebugKotlin` passes).
 
 ## Recent Migration Status
 
@@ -39,7 +39,7 @@
 ## Implementation Guidelines (Future Work)
 
 - Build and verification:
-  - Prefer JDK 17 for local validation (`C:\Users\Mariusz\.jdks\corretto-17.0.11` in this environment).
+  - Use JDK 17 for local validation (`C:\Users\Mariusz\.jdks\corretto-17.0.11` in this environment).
   - Standard verification command for code changes: `./gradlew :app:compileDebugKotlin`.
   - For test tasks, additionally run `./gradlew :app:testDebugUnitTest` and compile android tests with `./gradlew :app:compileDebugAndroidTestKotlin`.
   - Before starting any production change, verify whether the target behavior is covered by tests.
@@ -49,7 +49,8 @@
   - Every new implementation must be based on an existing Trello task/card.
   - If a task does not exist on Trello, define/create it before starting implementation.
   - Move the Trello card to `IN PROGRESS` when implementation starts.
-  - Move the Trello card to `DONE` after implementation is completed and validated.
+  - Move the Trello card to `TESTING` when implementation is complete and ready for validation.
+  - Move the Trello card to `DONE` only after validation passes and the result is accepted.
   - For tasks of type `BUG-*`, always add an explicit Root Cause Analysis (RCA) section to the Trello task description.
 
 - Trello workflow alignment:
