@@ -412,6 +412,10 @@ Increase automated regression coverage across unit, ViewModel mutation, and inst
 - [x] Adapter test expansion: added `AdapterListBehaviorTest` (androidTest) covering list mutation behaviors in `MediaAdapter`, `CategoryAdapter`, `AccountAdapter`, and `MonthBudgetAdapter`.
 - [x] Adapter test expansion: added `AdapterDetailsBehaviorTest` (androidTest) covering `InvoiceDetailsAdapter` list submission and `MediaDetailsAdapter` remove/list-shift behavior.
 - [x] Adapter test expansion: extended `AdapterDetailsBehaviorTest` with `CategoryDetailsAdapter` smoke coverage (submit/bind paths) using `CategoryDetailsActivity` scenario and fake ViewModel API helper.
+- [x] BUG-03 fix: made Media add dialog content scrollable with height constraints to prevent calendar/value field clipping in portrait mode.
+- [x] BUG-03 follow-up: moved value input above DatePicker and constrained picker height so the primary input is immediately visible without scrolling.
+- [x] BUG-03 follow-up: switched Media add DatePicker to compact spinner mode (hide calendar header) to reduce vertical space.
+- [x] BUG-03 follow-up: replaced inline DatePicker with a compact DatePickerDialog trigger, keeping the main form height minimal while still allowing date changes.
 
 ### Acceptance criteria
 - Expanded unit + ViewModel + instrumentation coverage for critical flows.
@@ -528,6 +532,42 @@ Remove remaining deprecated `getSerializableExtra` usage in ActivityResult resul
 
 ### Risks and notes
 - This task focuses on ActivityResult result reads only and keeps existing Serializable contract unchanged.
+
+---
+
+## TASK-29: Term deposits panel (P1)
+
+**Status:** DONE
+
+### Goal
+Manage term deposits through the `/api/deposits` endpoints of homeBudgetKotlinApi.
+
+### Scope
+- `DepositActivity` (active and closed lists, create form, auto-renew switch, early close dialog) and the `Lokaty` main menu entry
+- Deposit models, API service, repository, ViewModel and DI
+- `ViewModelDataFunction`: errors now carry the API `message` instead of the response body object name
+- Out of scope: bonds, stocks, IKE/IKZE, recurring purchases
+
+### Iterative progress
+- [x] Step 1: added JVM tests for the API contract, ViewModel, input validation and API error messages.
+- [x] Step 2: added the data layer.
+- [x] Step 3: added the screen and the menu entry.
+- [x] Step 4: added `DepositScreenTest`, which runs on fake API helpers and contacts no server.
+- [x] Step 5: an independent test author extended the tests; they exposed a possible double submit and a lost close error, both fixed.
+- [x] Step 6: verified lists, create, API error, auto-renew and close on the local test API.
+- [x] Step 7: closed deposits show whether they were renewed or paid out, based on `renewedDepositId` (tests by an independent author first).
+- [x] Step 8: verified through the UI on the local test API: closed labels, close without bank values, create without deduction and with a past start date, auto-renew both ways, conflict errors, and double taps on create and close.
+
+### Acceptance criteria
+- Profit values come from the API and are not recalculated in the app.
+- Account balances are reloaded after creating and closing a deposit.
+- API validation messages are visible to the user.
+
+### Risks and notes
+- The backend part is on the `feature/deposits` branch and is not deployed; until then the panel shows a load error.
+- `renewedDepositId` is null for paid-out deposits. A backend without this field would make every closed deposit look paid out, so deploy the backend first.
+- After a conflict on close or auto-renew, the API message is shown in a snackbar for about 4 seconds.
+- Creating a deposit has no idempotency key. After a timeout, check the list before submitting again.
 
 ---
 

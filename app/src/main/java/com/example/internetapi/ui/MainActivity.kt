@@ -30,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.internetapi.R
 import com.example.internetapi.constant.Constant
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -137,6 +139,9 @@ private fun MainScreen(
             } else {
                 MenuCard(title = "Konta") {
                     context.startActivity(Intent(context, AccountActivity::class.java))
+                }
+                MenuCard(title = stringResource(id = R.string.start_menu_deposits)) {
+                    context.startActivity(Intent(context, DepositActivity::class.java))
                 }
                 MenuCard(title = "Budżet") {
                     context.startActivity(Intent(context, BudgetActivity::class.java))

@@ -94,6 +94,37 @@ class ViewModelDataFunctionTest {
         assertEquals("network-down", emissions[1].message)
     }
 
+    @Test
+    fun errorResponse_emitsApiMessage() {
+        assertEquals("Deposit is already closed", errorMessageFor("""{"code":"BAD_REQUEST","message":"Deposit is already closed"}"""))
+    }
+
+    @Test
+    fun listErrorResponse_emitsApiMessage() {
+        val viewModel = object : ViewModelDataFunction() {}
+
+        val error = viewModel.executeLiveDataList<String> {
+            Response.error(400, ResponseBody.create(null, """{"code":"BAD_REQUEST","message":"Wrong month"}"""))
+        }.awaitEmissions(2).last()
+
+        assertEquals(Status.ERROR, error.status)
+        assertEquals("Wrong month", error.message)
+    }
+
+    @Test
+    fun errorResponse_withoutApiMessageEmitsUnknownError() {
+        listOf("", "boom", "[]", "{}", """{"message":null}""", """{"message":{}}""").forEach { body ->
+            assertEquals(body, "Unknown error", errorMessageFor(body))
+        }
+    }
+
+    private fun errorMessageFor(body: String): String? {
+        val viewModel = object : ViewModelDataFunction() {}
+        return viewModel.executeLiveDataSingle<String> {
+            Response.error(400, ResponseBody.create(null, body))
+        }.awaitEmissions(2).last().message
+    }
+
     private fun <T> LiveData<Resource<T>>.awaitEmissions(expectedCount: Int): List<Resource<T>> {
         val values = mutableListOf<Resource<T>>()
         val latch = CountDownLatch(1)
