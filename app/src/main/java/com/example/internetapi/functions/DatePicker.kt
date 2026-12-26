@@ -14,8 +14,13 @@ fun DatePicker.toLocalDate(): LocalDate = LocalDate.of(this.year, this.month + 1
 fun resolveDatePickerThemeResId(uiMode: Int): Int? =
     if (uiMode and NIGHT_MODE_MASK == NIGHT_MODE_YES) android.R.style.Theme_DeviceDefault_Light else null
 
-fun createDialogDatePicker(context: Context): DatePicker {
+fun createDialogDatePicker(context: Context, compact: Boolean = false): DatePicker {
     val themeResId = resolveDatePickerThemeResId(context.resources.configuration.uiMode)
     val themedContext = if (themeResId == null) context else ContextThemeWrapper(context, themeResId)
-    return DatePicker(themedContext)
+    return DatePicker(themedContext).apply {
+        if (compact) {
+            calendarViewShown = false
+            spinnersShown = true
+        }
+    }
 }

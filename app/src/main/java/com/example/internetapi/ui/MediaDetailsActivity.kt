@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.viewModels
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -42,12 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.internetapi.R
 import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.models.MediaRegisterRequest
@@ -278,24 +280,33 @@ private fun MediaDetailsScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text(text = "Add meter value") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AndroidView(
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val context = LocalContext.current
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        factory = { context ->
-                            createDialogDatePicker(context).apply {
-                                init(selectedYear, selectedMonth - 1, selectedDay) { _, y, m, d ->
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = String.format("%04d-%02d-%02d", selectedYear, selectedMonth, selectedDay))
+                        TextButton(onClick = {
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
                                     selectedYear = y
                                     selectedMonth = m + 1
                                     selectedDay = d
-                                }
-                            }
-                        },
-                        update = { picker ->
-                            if (picker.year != selectedYear || picker.month != selectedMonth - 1 || picker.dayOfMonth != selectedDay) {
-                                picker.updateDate(selectedYear, selectedMonth - 1, selectedDay)
-                            }
+                                },
+                                selectedYear,
+                                selectedMonth - 1,
+                                selectedDay
+                            ).show()
+                        }) {
+                            Text(text = "Change date")
                         }
-                    )
+                    }
 
                     OutlinedTextField(
                         value = valueText,
