@@ -6,6 +6,7 @@ import android.widget.DatePicker
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import com.example.internetapi.models.BondDetails
 import com.example.internetapi.models.BondPeriod
 import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondRedemption
+import com.example.internetapi.models.BondSettlement
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.BondValuation
 import com.example.internetapi.models.ClosedBond
@@ -102,6 +104,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Runs the screen on fake API helpers, so no server is contacted. */
@@ -1602,6 +1605,379 @@ class BondScreenTest {
         composeRule.onNodeWithTag(BondTestTags.RedeemPrice).performScrollTo().assertIsDisplayed()
     }
 
+    // Automatic payouts
+
+    @Test
+    fun card_showsMissingRatesAsErrorAndBondStaysListed() {
+        bonds.items = listOf(bondOf(1, "OTS0101").copy(missingRates = listOf(2, 3)), bondOf(2, "OTS0202"))
+        openList("OTS0101")
+
+        val message = context.getString(R.string.bond_missing_rates, "2, 3")
+        assertTrue(message in cardTexts("OTS0101"))
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(message)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        // The default theme of the tested screen.
+        assertEquals(lightColors().error, layouts.single().layoutInput.style.color)
+        val prefix = context.getString(R.string.bond_missing_rates, "|").substringBefore("|")
+        assertFalse(cardTexts("OTS0202").any { it.startsWith(prefix) })
+    }
+
+    @Test
+    fun card_showsMaturityPaymentDateOnlyWhenItDiffersFromMaturityDate() {
+        val moved = bondOf(1, "OTS0101")
+        val paymentDate = LocalDate.parse(moved.maturityDate).plusDays(2).toString()
+        val same = bondOf(2, "OTS0202")
+        bonds.items = listOf(
+            moved.copy(maturityPaymentDate = paymentDate),
+            same.copy(maturityPaymentDate = same.maturityDate),
+            bondOf(3, "OTS0303")
+        )
+        openList("OTS0101")
+
+        assertRow(cardTexts("OTS0101"), R.string.bond_maturity_payment_date, paymentDate)
+        assertAbsent(cardTexts("OTS0202"), R.string.bond_maturity_payment_date)
+        assertAbsent(cardTexts("OTS0303"), R.string.bond_maturity_payment_date)
+    }
+
+    @Test
+    fun card_showsPaidInterestAndTogglesPayoutsOfSettledPeriods() {
+        bonds.items = listOf(settledBond(1, "ROR0101"))
+        openList("ROR0101")
+
+        val collapsed = cardTexts("ROR0101")
+        assertRow(collapsed, R.string.bond_paid_interest, money("66.42"))
+        assertTrue(text(R.string.bond_show_payouts) in collapsed)
+        assertFalse(text(R.string.bond_hide_payouts) in collapsed)
+        assertNoPayoutRows(collapsed)
+
+        togglePayouts("ROR0101", R.string.bond_show_payouts)
+        val expanded = cardTexts("ROR0101")
+        assertPayoutRows(expanded)
+        assertFalse(text(R.string.bond_show_payouts) in expanded)
+
+        togglePayouts("ROR0101", R.string.bond_hide_payouts)
+        assertNoPayoutRows(cardTexts("ROR0101"))
+    }
+
+    @Test
+    fun cards_withoutSettlementShowNoPaidInterest() {
+        bonds.items = listOf(rorBond())
+        bonds.closedItems = listOf(closedRor(price = "100.00", settled = false))
+        openList(ROR_SERIES)
+        assertAbsent(cardTexts(ROR_SERIES), R.string.bond_paid_interest, R.string.bond_show_payouts)
+
+        showClosed()
+        waitFor(hasText(CLOSED_SERIES))
+        assertAbsent(cardTexts(CLOSED_SERIES), R.string.bond_paid_interest, R.string.bond_show_payouts)
+    }
+
+    @Test
+    fun expandedPayouts_arePerCardAndSurviveStateRestoration() {
+        bonds.items = listOf(settledBond(1, "ROR0101"), settledBond(2, "ROR0303"))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        waitFor(hasText("ROR0101"))
+        togglePayouts("ROR0101", R.string.bond_show_payouts)
+        assertNoPayoutRows(cardTexts("ROR0303"))
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        waitFor(hasText("ROR0101"))
+        assertPayoutRows(cardTexts("ROR0101"))
+        assertNoPayoutRows(cardTexts("ROR0303"))
+    }
+
+    /** Both redemptions belong to one bond, so the bond id does not identify a card. */
+    @Test
+    fun closedCards_showPaidInterestAndExpandSeparately() {
+        val first = closedRor(price = "100.00").copy(periods = settledBond(1, "ROR0909").periods)
+        bonds.closedItems = listOf(first, first.copy(redemptionId = 2, series = "ROR0808"))
+        openClosed(CLOSED_SERIES)
+
+        assertRow(cardTexts(CLOSED_SERIES), R.string.bond_paid_interest, money("66.42"))
+        assertNoPayoutRows(cardTexts(CLOSED_SERIES))
+        togglePayouts(CLOSED_SERIES, R.string.bond_show_payouts)
+        assertPayoutRows(cardTexts(CLOSED_SERIES))
+        assertNoPayoutRows(cardTexts("ROR0808"))
+    }
+
+    @Test
+    fun closedCards_markOnlyRedemptionAtMaturity() {
+        bonds.closedItems = listOf(closedOf(1, "OTS0101", price = null), closedOf(2, "OTS0202"))
+        openClosed("OTS0101")
+
+        assertTrue(text(R.string.bond_redeemed_at_maturity) in cardTexts("OTS0101"))
+        assertAbsent(cardTexts("OTS0202"), R.string.bond_redeemed_at_maturity)
+    }
+
+    // Corrections
+
+    @Test
+    fun closedCards_offerRateEditingOnlyWithEditablePeriods() {
+        bonds.closedItems = listOf(
+            closedRor(price = null, settled = false),
+            closedRor(price = null, settled = false).copy(redemptionId = 2, id = 3, type = "TOS", series = "TOS0303")
+        )
+        openClosed(CLOSED_SERIES)
+
+        assertEquals(listOf(text(R.string.bond_edit_rates)), cardButtons(CLOSED_SERIES))
+        assertEquals(emptyList<String>(), cardButtons("TOS0303"))
+    }
+
+    @Test
+    fun closedRatesForm_isFullScreenAndReturnsToClosedTabOnCancelAndBack() {
+        openClosedRates(closedRor(price = "100.00"))
+
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNode(hasScrollToNodeAction()).assertDoesNotExist()
+        composeRule.onNode(inRatesForm(context.getString(R.string.bond_rates_title, CLOSED_SERIES))).assertExists()
+        assertEquals(listOf("4", "", "4"), (1..3).map { rateText(it) })
+        composeRule.onNode(inRatesForm(text(R.string.cancel))).performClick()
+        composeRule.onNodeWithTag(BondTestTags.ClosedTab).assertIsSelected()
+
+        showRates()
+        closeSoftKeyboard()
+        pressBack()
+        composeRule.onNodeWithTag(BondTestTags.RatesForm).assertDoesNotExist()
+        composeRule.onNodeWithTag(BondTestTags.ClosedTab).assertIsSelected()
+        assertEquals(0, bonds.updateCalls.size)
+    }
+
+    @Test
+    fun closedRates_areSavedReloadEverythingAndStayOnClosedTab() {
+        openClosedRates(closedRor(price = "100.00"))
+        typeRate(2, "3,75")
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+        val accountLoads = accounts.loads
+        confirmRates()
+
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        composeRule.onNodeWithTag(BondTestTags.RatesForm).assertDoesNotExist()
+        composeRule.waitUntil(TIMEOUT) {
+            bonds.loads > bondLoads && bonds.closedLoads > closedLoads && accounts.loads > accountLoads
+        }
+        composeRule.onNodeWithTag(BondTestTags.ClosedTab).assertIsSelected()
+        assertEquals(listOf(CLOSED_ID to ratesRequest(2 to "3.75")), bonds.updateCalls.toList())
+
+        composeRule.onNodeWithTag(BondTestTags.ActiveTab).performClick()
+        composeRule.onNodeWithText(CLOSED_SERIES).assertDoesNotExist()
+    }
+
+    /** The reload is held, so only the response of the update can change the list. */
+    @Test
+    fun rates_bondClosedByTheUpdateIsNotShownAsActive() {
+        bonds.maturesOnUpdate = true
+        openRates()
+        val gate = CompletableDeferred<Unit>().also { bonds.loadGate = it }
+        typeRate(3, "3,75")
+        confirmRates()
+
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(BondTestTags.ActiveTab).assertIsSelected()
+        composeRule.onNodeWithText(ROR_SERIES).assertDoesNotExist()
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun closedRatesForm_staysOpenAfterReload() {
+        val owner = resumedOwner()
+        openClosedRates(closedRor(price = "100.00"), owner)
+        typeRate(2, "3,75")
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+
+        resumeAgain(owner)
+        composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads && bonds.closedLoads > closedLoads }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(BondTestTags.RatesForm).assertExists()
+        assertEquals("3,75", rateText(2))
+    }
+
+    @Test
+    fun closedRatesForm_survivesRestorationWhenActiveBondsLoadFirst() {
+        bonds.closedItems = listOf(closedRor(price = "100.00"))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        showClosed()
+        waitFor(hasText(CLOSED_SERIES))
+        showRates()
+        typeRate(2, "3,75")
+        closeSoftKeyboard()
+        val gate = CompletableDeferred<Unit>().also { bonds.closedGate = it }
+        val bondLoads = bonds.loads
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads }
+        composeRule.waitForIdle()
+        gate.complete(Unit)
+
+        waitFor(hasTestTag(BondTestTags.RatesForm))
+        assertEquals("3,75", rateText(2))
+    }
+
+    /** The closed list arrives first, so the bond is never missing from both lists. */
+    @Test
+    fun ratesForm_staysOpenWithErrorWhenBondMovesToClosedList() {
+        openRates()
+        typeRate(3, "3,75")
+        bonds.items = emptyList()
+        bonds.closedItems = listOf(closedRor(price = null, settled = false).copy(id = ROR_ID, series = ROR_SERIES))
+        bonds.updateFailure = bondError("Try later")
+        val gate = CompletableDeferred<Unit>().also { bonds.loadGate = it }
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+        confirmRates()
+        composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads && bonds.closedLoads > closedLoads }
+        composeRule.waitForIdle()
+        gate.complete(Unit)
+        composeRule.waitForIdle()
+
+        waitForDisplayed(inRatesForm(context.getString(R.string.error_bond_rates, "Try later")))
+    }
+
+    @Test
+    fun closedCardRateButton_isDisabledWhileAMutationIsPending() {
+        val gate = CompletableDeferred<Unit>().also { bonds.redeemGate = it }
+        bonds.redeemFailure = bondError("Try later")
+        bonds.closedItems = listOf(closedRor(price = "100.00"))
+        val owner = resumedOwner()
+        openRedeem(owner = owner)
+        fillRedeem("1", "100")
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemCalls.isNotEmpty() }
+        // Without its active bond the redeem form is gone while the request is still pending.
+        bonds.items = emptyList()
+        resumeAgain(owner)
+        waitFor(hasTestTag(BondTestTags.ClosedTab))
+        showClosed()
+        waitFor(hasText(CLOSED_SERIES))
+
+        composeRule.onNode(ratesButton()).assertIsNotEnabled()
+        gate.complete(Unit)
+        waitFor(ratesButton() and isEnabled())
+    }
+
+    @Test
+    fun settledRateChange_warnsBeforeSendingAndDismissKeepsForm() {
+        openRates(rorBondWithSettledFirstPeriod())
+        typeRate(1, "4,5")
+        closeSoftKeyboard()
+        confirmRates()
+
+        waitFor(inDialog(text(R.string.bond_booked_change_title)))
+        composeRule.onNode(inDialog(text(R.string.bond_booked_change_text))).assertExists()
+        composeRule.onNode(hasTestTag(BondTestTags.RatesWarningConfirm) and hasText(text(R.string.save)))
+            .assertExists()
+        assertEquals(0, bonds.updateCalls.size)
+
+        composeRule.onNode(inDialog(text(R.string.cancel)) and hasClickAction()).performClick()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithTag(BondTestTags.RatesForm).assertExists()
+        assertEquals("4,5", rateText(1))
+        assertEquals(0, bonds.updateCalls.size)
+    }
+
+    @Test
+    fun settledRateChange_isSentOnceAfterDoubleConfirm() {
+        val gate = CompletableDeferred<Unit>().also { bonds.updateGate = it }
+        openRates(rorBondWithSettledFirstPeriod())
+        typeRate(1, "4,5")
+        closeSoftKeyboard()
+        confirmRates()
+        waitFor(hasTestTag(BondTestTags.RatesWarningConfirm))
+        composeRule.onNodeWithTag(BondTestTags.RatesWarningConfirm).clickTwiceBeforeRecomposition()
+
+        composeRule.waitUntil(TIMEOUT) { bonds.updateCalls.isNotEmpty() }
+        gate.complete(Unit)
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        assertEquals(listOf(ROR_ID to ratesRequest(1 to "4.5")), bonds.updateCalls.toList())
+    }
+
+    @Test
+    fun missingRateOfUnsettledPeriod_isSentWithoutWarning() {
+        openRates(rorBondWithSettledFirstPeriod())
+        typeRate(3, "3,75")
+        confirmRates()
+
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf(ROR_ID to ratesRequest(3 to "3.75")), bonds.updateCalls.toList())
+    }
+
+    @Test
+    fun lastRateChangeAfterBookedMaturity_warnsBeforeSending() {
+        openClosedRates(closedRor(price = null))
+        typeRate(3, "4,5")
+        closeSoftKeyboard()
+        confirmRates()
+
+        waitFor(inDialog(text(R.string.bond_booked_change_title)))
+        assertEquals(0, bonds.updateCalls.size)
+        composeRule.onNodeWithTag(BondTestTags.RatesWarningConfirm).performClick()
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        assertEquals(listOf(CLOSED_ID to ratesRequest(3 to "4.5")), bonds.updateCalls.toList())
+    }
+
+    /** Only a redemption without a price is the booked maturity. */
+    @Test
+    fun lastRateChangeAfterEarlyRedemption_isSentWithoutWarning() {
+        openClosedRates(closedRor(price = "100.00"))
+        typeRate(3, "4,5")
+        confirmRates()
+
+        waitFor(hasText(text(R.string.success_bond_rates)))
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf(CLOSED_ID to ratesRequest(3 to "4.5")), bonds.updateCalls.toList())
+    }
+
+    private fun openClosedRates(bond: ClosedBond, owner: LifecycleOwner? = null) {
+        bonds.closedItems = listOf(bond)
+        openScreen(owner)
+        showClosed()
+        waitFor(hasText(bond.series))
+        waitFor(hasText("Main"))
+        showRates()
+    }
+
+    private fun togglePayouts(series: String, label: Int) {
+        val button = hasText(text(label)) and hasClickAction() and hasAnySibling(hasText(series))
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(button)
+        composeRule.onNode(button).performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** The two settled periods of [settledBond], each as label, net amount and details. */
+    private fun assertPayoutRows(cardTexts: List<String>) {
+        listOf(
+            listOf(payoutLabel(1), money("26.73"), payoutDetails("33.00", "6.27")),
+            listOf(payoutLabel(2), money("39.69"), payoutDetails("49.00", "9.31"))
+        ).forEach { row ->
+            assertTrue("$row not in $cardTexts", Collections.indexOfSubList(cardTexts, row) >= 0)
+        }
+        assertFalse(payoutLabel(3) in cardTexts)
+        assertTrue(text(R.string.bond_hide_payouts) in cardTexts)
+    }
+
+    private fun assertNoPayoutRows(cardTexts: List<String>) {
+        assertFalse("$cardTexts", payoutLabel(1) in cardTexts)
+        assertFalse("$cardTexts", payoutLabel(2) in cardTexts)
+    }
+
+    private fun payoutLabel(number: Int) = context.getString(
+        R.string.bond_payout_period,
+        number,
+        today.minusMonths(3L - number).toString()
+    )
+
+    private fun payoutDetails(gross: String, tax: String) =
+        context.getString(R.string.bond_payout_details, money(gross), money(tax))
+
+    private fun inDialog(value: String): SemanticsMatcher = hasText(value) and hasAnyAncestor(isDialog())
+
     private fun assertFormClosedWithoutSending() {
         waitFor(hasText(text(R.string.bonds_empty)))
         composeRule.onNodeWithTag(BondTestTags.Form).assertDoesNotExist()
@@ -1974,6 +2350,8 @@ class BondScreenTest {
 private const val CREATED_SERIES = "NEW0136"
 private const val ROR_SERIES = "ROR0202"
 private const val ROR_ID = 2L
+private const val CLOSED_SERIES = "ROR0909"
+private const val CLOSED_ID = 9L
 
 private val edoRequest = CreateBondRequest(
     accountId = 7,
@@ -2113,6 +2491,59 @@ private fun closedOf(
     tax = tax?.let { BigDecimal(it) }
 )
 
+/** Periods 1 and 2 are settled with the dates shown by payoutLabel, period 3 is not. */
+private fun settledBond(id: Long, series: String): BondDetails {
+    val today = LocalDate.now()
+    fun settled(number: Int, gross: String, tax: String, net: String) = periodOf(
+        number, today.minusMonths(4L - number), today.minusMonths(3L - number), "4.00"
+    ).copy(
+        settlement = BondSettlement(
+            today.minusMonths(3L - number).toString(), BigDecimal(gross), BigDecimal(tax), BigDecimal(net)
+        )
+    )
+    return bondOf(
+        id,
+        series,
+        listOf(
+            settled(1, "33.00", "6.27", "26.73"),
+            settled(2, "49.00", "9.31", "39.69"),
+            periodOf(3, today.minusMonths(1), today.plusMonths(1), "4.00")
+        ),
+        margin = "0.50"
+    )
+}
+
+private fun rorBondWithSettledFirstPeriod(): BondDetails {
+    val bond = rorBond()
+    val first = bond.periods.first()
+    val settlement =
+        BondSettlement(first.endDate, BigDecimal("1.00"), BigDecimal("0.19"), BigDecimal("0.81"))
+    return bond.copy(periods = listOf(first.copy(settlement = settlement)) + bond.periods.drop(1))
+}
+
+/**
+ * A matured monthly bond: period 1 is settled (unless [settled] is false), period 2 has no rate and period 3
+ * is the last one. A null [price] stands for a redemption at maturity.
+ */
+private fun closedRor(price: String?, settled: Boolean = true): ClosedBond {
+    val today = LocalDate.now()
+    val first = periodOf(1, today.minusMonths(3), today.minusMonths(2), "4.00")
+    val settlement =
+        BondSettlement(first.endDate, BigDecimal("1.00"), BigDecimal("0.19"), BigDecimal("0.81"))
+    return closedOf(1, CLOSED_SERIES, price = price).copy(
+        id = CLOSED_ID,
+        margin = BigDecimal("0.50"),
+        periods = listOf(
+            first.copy(settlement = settlement.takeIf { settled }),
+            periodOf(2, today.minusMonths(2), today.minusMonths(1), null),
+            periodOf(3, today.minusMonths(1), today.minusDays(3), "4.00")
+        )
+    )
+}
+
+private fun ratesRequest(vararg rates: Pair<Int, String>) =
+    UpdateBondRatesRequest(rates.map { BondRate(it.first, BigDecimal(it.second)) })
+
 /** A monthly bond recorded long ago, with one paid period. */
 private fun paidBond(paymentDate: LocalDate, recordedDate: LocalDate = LocalDate.now().minusDays(60)): BondDetails {
     val today = LocalDate.now()
@@ -2145,6 +2576,9 @@ private class FakeBonds : BondApiHelper {
 
     /** Valuation of the bond returned by a rate update. Unchanged when null. */
     @Volatile var valuationAfterUpdate: BondValuation? = null
+
+    /** A rate update books the maturity: the bond moves to the closed list and is returned with quantity 0. */
+    @Volatile var maturesOnUpdate = false
 
     /** Hold the requests until completed. */
     @Volatile var loadGate: CompletableDeferred<Unit>? = null
@@ -2208,11 +2642,22 @@ private class FakeBonds : BondApiHelper {
         updateGate?.await()
         updateFailure?.let { return failedResponse(it) }
         val rates = request.rates.associate { it.number to it.annualRate }
-        val bond = items.first { it.id == id }
+        fun List<BondPeriod>.withRates() = map { it.copy(annualRate = rates[it.number] ?: it.annualRate) }
+        val bond = items.firstOrNull { it.id == id }
+        if (bond == null) {
+            closedItems = closedItems.map { if (it.id == id) it.copy(periods = it.periods.withRates()) else it }
+            val closed = closedItems.first { it.id == id }
+            return Response.success(bondOf(id, closed.series, closed.periods, quantity = 0))
+        }
         val updated = bond.copy(
-            periods = bond.periods.map { it.copy(annualRate = rates[it.number] ?: it.annualRate) },
+            periods = bond.periods.withRates(),
             valuation = valuationAfterUpdate ?: bond.valuation
         )
+        if (maturesOnUpdate) {
+            items = items.filterNot { it.id == id }
+            closedItems = listOf(closedOf(100, bond.series, price = null).copy(id = id, periods = updated.periods))
+            return Response.success(updated.copy(quantity = 0, nominalValue = BigDecimal("0.00")))
+        }
         items = items.map { if (it.id == id) updated else it }
         return Response.success(updated)
     }

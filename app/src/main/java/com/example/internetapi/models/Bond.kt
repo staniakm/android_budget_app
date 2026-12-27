@@ -21,7 +21,17 @@ data class BondPeriod(
     /** Null until the rate of this period is entered. */
     val annualRate: BigDecimal?,
     /** Day the interest of this period is paid to the account. Null for bonds which pay it at redemption. */
-    val paymentDate: String? = null
+    val paymentDate: String? = null,
+    /** What was booked for this period. Null until it is paid. */
+    val settlement: BondSettlement? = null
+)
+
+/** Amounts are totals for all bonds. */
+data class BondSettlement(
+    val date: String,
+    val grossInterest: BigDecimal,
+    val tax: BigDecimal,
+    val netInterest: BigDecimal
 )
 
 /** Amounts are totals for all bonds of the purchase. Profits may be negative. */
@@ -63,19 +73,18 @@ data class BondDetails(
     val periods: List<BondPeriod>,
     val valuation: BondValuation,
     /** [quantity] counts only the bonds which are not redeemed. */
-    val purchasedQuantity: Int = quantity
+    val purchasedQuantity: Int = quantity,
+    /** Periods whose payout waits for the rate. */
+    val missingRates: List<Int> = emptyList(),
+    /** Day the redemption money is paid. It may differ from [maturityDate]. */
+    val maturityPaymentDate: String? = null
 ) {
     /** Null when the bond has already matured. */
     fun currentPeriod(today: LocalDate): BondPeriod? =
         periods.firstOrNull { today >= LocalDate.parse(it.startDate) && today < LocalDate.parse(it.endDate) }
 
     /** Periods whose rate may be entered or corrected. */
-    fun editablePeriods(today: LocalDate): List<BondPeriod> {
-        if (BondType.values().none { it.name == type && it.hasMargin }) return emptyList()
-        // The API rejects rates of later periods, because they are not announced yet.
-        val firstTooLate = today.withDayOfMonth(1).plusMonths(2)
-        return periods.filter { LocalDate.parse(it.startDate) < firstTooLate }
-    }
+    fun editablePeriods(today: LocalDate): List<BondPeriod> = editablePeriods(type, periods, today)
 }
 
 /** One redemption. A bond redeemed in parts appears once for each part. */
@@ -105,8 +114,19 @@ data class ClosedBond(
     val netProfit: BigDecimal,
     /** Null for early redemption, as [tax]. */
     val grossInterest: BigDecimal?,
-    val tax: BigDecimal?
-)
+    val tax: BigDecimal?,
+    val maturityPaymentDate: String? = null
+) {
+    /** Periods whose rate may be entered or corrected. */
+    fun editablePeriods(today: LocalDate): List<BondPeriod> = editablePeriods(type, periods, today)
+}
+
+private fun editablePeriods(type: String, periods: List<BondPeriod>, today: LocalDate): List<BondPeriod> {
+    if (BondType.values().none { it.name == type && it.hasMargin }) return emptyList()
+    // The API rejects rates of later periods, because they are not announced yet.
+    val firstTooLate = today.withDayOfMonth(1).plusMonths(2)
+    return periods.filter { LocalDate.parse(it.startDate) < firstTooLate }
+}
 
 /** [price] is the net amount per bond which reached the account. A null date means today. */
 data class RedeemBondRequest(val quantity: Int, val price: BigDecimal, val redemptionDate: String? = null)

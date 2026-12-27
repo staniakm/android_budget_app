@@ -4,13 +4,17 @@ import com.example.internetapi.R
 import com.example.internetapi.models.BondDetails
 import com.example.internetapi.models.BondPeriod
 import com.example.internetapi.models.BondRate
+import com.example.internetapi.models.BondSettlement
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.BondValuation
+import com.example.internetapi.models.ClosedBond
 import com.example.internetapi.models.CreateBondRequest
 import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -259,6 +263,72 @@ class BondInputTest {
         assertInvalidRates(R.string.error_bond_rate_below_margin, mapOf(4 to "x", 3 to "1", 1 to "5"))
     }
 
+    @Test
+    fun ratesInputOfClosedBond_followsTheSameRules() {
+        val closed = closedBond()
+
+        assertEquals(
+            DepositInput.Valid(
+                UpdateBondRatesRequest(listOf(BondRate(1, BigDecimal("5")), BondRate(3, BigDecimal("3.75"))))
+            ),
+            bondRatesInput(closed, today, mapOf(3 to "3,75", 2 to "4,25", 1 to "5", 5 to "x"))
+        )
+        listOf(
+            mapOf(1 to "4,1") to R.string.error_bond_rates_unchanged,
+            mapOf(1 to "") to R.string.error_bond_rate_removed,
+            mapOf(3 to "x") to R.string.error_deposit_rate,
+            mapOf(3 to "1,4999") to R.string.error_bond_rate_below_margin
+        ).forEach { (texts, message) ->
+            assertEquals(texts.toString(), DepositInput.Invalid(message), bondRatesInput(closed, today, texts))
+        }
+    }
+
+    // Booked amounts
+
+    /** Period 1 is settled, periods 2 and 3 are not. Period 3 is the last one. */
+    private val bookedPeriods = listOf(
+        BondPeriod(
+            1, "2026-10-15", "2026-11-15", BigDecimal("4.10"), "2026-11-16",
+            BondSettlement("2026-11-16", BigDecimal("34.00"), BigDecimal("6.46"), BigDecimal("27.54"))
+        ),
+        BondPeriod(2, "2026-11-15", "2026-12-15", null),
+        BondPeriod(3, "2026-12-15", "2027-01-15", null)
+    )
+
+    @Test
+    fun changesBookedAmount_whenARateOfASettledPeriodChanges() {
+        BondType.values().forEach {
+            assertTrue(it.name, changes(it.name, listOf(1), maturityBooked = false))
+            assertTrue(it.name, changes(it.name, listOf(2, 1), maturityBooked = false))
+            assertTrue(it.name, changes(it.name, listOf(1), maturityBooked = true))
+        }
+    }
+
+    @Test
+    fun changesBookedAmount_notForUnsettledPeriodsBeforeMaturityIsBooked() {
+        BondType.values().forEach {
+            assertFalse(it.name, changes(it.name, listOf(2, 3), maturityBooked = false))
+        }
+    }
+
+    @Test
+    fun changesBookedAmount_forAnyRateOfCapitalizedBondWithBookedMaturity() {
+        listOf("TOS", "EDO", "ROS", "ROD").forEach { type ->
+            listOf(2, 3).forEach { assertTrue("$type $it", changes(type, listOf(it), maturityBooked = true)) }
+            assertFalse(type, changes(type, emptyList(), maturityBooked = true))
+        }
+    }
+
+    @Test
+    fun changesBookedAmount_onlyForLastPeriodOfOtherBondWithBookedMaturity() {
+        listOf("OTS", "ROR", "DOR", "COI").forEach {
+            assertFalse(it, changes(it, listOf(2), maturityBooked = true))
+            assertTrue(it, changes(it, listOf(3), maturityBooked = true))
+            assertTrue(it, changes(it, listOf(2, 3), maturityBooked = true))
+            assertFalse(it, changes(it, emptyList(), maturityBooked = true))
+        }
+    }
+
     // Early redemption
 
     @Test
@@ -385,6 +455,39 @@ class BondInputTest {
         assertNull(interestPaidSeparately(bond.copy(recordedDate = "2026-11-17"), date))
         assertEquals(period, interestPaidSeparately(bond.copy(recordedDate = "2026-11-16"), date))
         assertNull(interestPaidSeparately(bond.copy(periods = listOf(period.copy(paymentDate = null))), date))
+    }
+
+    private fun changes(type: String, numbers: List<Int>, maturityBooked: Boolean) = changesBookedAmount(
+        type,
+        bookedPeriods,
+        numbers.map { BondRate(it, BigDecimal("5")) },
+        maturityBooked
+    )
+
+    private fun closedBond() = with(savedBond) {
+        ClosedBond(
+            redemptionId = 1,
+            id = id,
+            accountId = accountId,
+            type = type,
+            series = series,
+            quantity = quantity,
+            nominalValue = nominalValue,
+            purchasedQuantity = purchasedQuantity,
+            purchasePrice = purchasePrice,
+            purchaseDate = purchaseDate,
+            maturityDate = maturityDate,
+            recordedDate = recordedDate,
+            margin = margin,
+            earlyRedemptionFee = earlyRedemptionFee,
+            periods = periods,
+            redemptionDate = "2026-12-20",
+            price = BigDecimal("100.00"),
+            payout = BigDecimal("10000.00"),
+            netProfit = BigDecimal("0.00"),
+            grossInterest = null,
+            tax = null
+        )
     }
 
     private fun redeemForm(quantity: String, price: String, date: LocalDate? = null) =

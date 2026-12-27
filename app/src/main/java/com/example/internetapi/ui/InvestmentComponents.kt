@@ -99,9 +99,14 @@ internal fun InvestmentCard(content: @Composable () -> Unit) {
 
 @Composable
 internal fun LabelValue(label: Int, value: String, bold: Boolean = false) {
+    LabelValue(label = stringResource(id = label), value = value, bold = bold)
+}
+
+@Composable
+internal fun LabelValue(label: String, value: String, bold: Boolean = false) {
     val weight = if (bold) FontWeight.Bold else FontWeight.Normal
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = stringResource(id = label), modifier = Modifier.weight(1f), fontWeight = weight)
+        Text(text = label, modifier = Modifier.weight(1f), fontWeight = weight)
         // A long value may not squeeze the label out on narrow screens or with large fonts.
         Text(
             text = value,

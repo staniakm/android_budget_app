@@ -76,6 +76,43 @@ class BondDetailsTest {
     }
 
     @Test
+    fun editablePeriodsOfClosedBond_followTheSameRule() {
+        val included = BondPeriod(1, "2027-01-31", "2027-02-28", null)
+        val excluded = BondPeriod(2, "2027-02-01", "2027-03-01", null)
+        val closed = ClosedBond(
+            redemptionId = 1,
+            id = 1,
+            accountId = 1,
+            type = "ROR",
+            series = "ROR0526",
+            quantity = 1,
+            nominalValue = BigDecimal("100.00"),
+            purchasedQuantity = 1,
+            purchasePrice = BigDecimal("100.00"),
+            purchaseDate = "2026-03-31",
+            maturityDate = "2026-05-31",
+            recordedDate = "2026-03-31",
+            margin = BigDecimal("0.00"),
+            earlyRedemptionFee = BigDecimal("0.50"),
+            periods = listOf(included, excluded),
+            redemptionDate = "2026-05-31",
+            price = null,
+            payout = BigDecimal("100.00"),
+            netProfit = BigDecimal("0.00"),
+            grossInterest = BigDecimal("0.00"),
+            tax = BigDecimal("0.00")
+        )
+        val today = LocalDate.of(2026, 12, 26)
+
+        listOf("ROR", "DOR", "COI", "EDO", "ROS", "ROD").forEach {
+            assertEquals(it, listOf(included), closed.copy(type = it).editablePeriods(today))
+        }
+        listOf("OTS", "TOS", "XYZ").forEach {
+            assertEquals(it, emptyList<BondPeriod>(), closed.copy(type = it).editablePeriods(today))
+        }
+    }
+
+    @Test
     fun editablePeriods_includeAllPeriodsAfterMaturity() {
         assertEquals(listOf(first, second), bond.editablePeriods(LocalDate.of(2026, 12, 26)))
     }

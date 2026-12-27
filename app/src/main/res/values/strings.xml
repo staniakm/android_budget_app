@@ -210,4 +210,14 @@
     <string name="error_bond_redeem_date_future">Data wpływu nie może być w przyszłości</string>
     <string name="error_bond_redeem_date_recorded">Data wpływu nie może być wcześniejsza niż dzień dopisania obligacji</string>
     <string name="error_bond_redeem_matured">Data wpływu musi być wcześniejsza niż data wykupu</string>
+    <string name="bond_missing_rates">Brak oprocentowania okresów: %1$s. Należna wypłata czeka, aż je wpiszesz.</string>
+    <string name="bond_maturity_payment_date">Wypłata wykupu</string>
+    <string name="bond_paid_interest">Wypłacone odsetki (netto)</string>
+    <string name="bond_show_payouts">Pokaż wypłaty</string>
+    <string name="bond_hide_payouts">Ukryj wypłaty</string>
+    <string name="bond_payout_period">Okres %1$d, %2$s</string>
+    <string name="bond_payout_details">Brutto %1$s, podatek %2$s</string>
+    <string name="bond_redeemed_at_maturity">Wykup w terminie</string>
+    <string name="bond_booked_change_title">Zmienić zaksięgowane kwoty?</string>
+    <string name="bond_booked_change_text">Ta poprawka zmieni już zaksięgowaną wypłatę, przychód i saldo konta. Saldo może spaść poniżej zera.</string>
 </resources>

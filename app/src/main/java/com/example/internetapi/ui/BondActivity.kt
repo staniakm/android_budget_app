@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.FloatingActionButton
@@ -30,6 +31,7 @@ import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +101,7 @@ object BondTestTags {
     const val Deduct = "bondDeduct"
     const val RatesForm = "bondRatesForm"
     const val RatesConfirm = "bondRatesConfirm"
+    const val RatesWarningConfirm = "bondRatesWarningConfirm"
     const val ActiveTab = "bondActiveTab"
     const val ClosedTab = "bondClosedTab"
     const val RedeemForm = "bondRedeemForm"
@@ -129,23 +132,28 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     var bonds by remember { mutableStateOf<List<BondDetails>?>(null) }
     var closedBonds by remember { mutableStateOf<List<ClosedBond>?>(null) }
     var accounts by remember { mutableStateOf<List<Account>>(emptyList()) }
+    // The refreshKey of the last successful load of each list.
+    var bondsLoadedKey by remember { mutableStateOf<Int?>(null) }
+    var closedLoadedKey by remember { mutableStateOf<Int?>(null) }
 
     // After a failed redemption it may still have been saved, so it must not be repeated until
     // the closed bonds are loaded again. Holds the refreshKey of the first load which counts.
     var redeemBlockedFrom by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    // The key of the observed loads. An effect may run after refreshKey has already changed.
+    val loadKey = refreshKey
     LaunchedEffect(bondsResource) {
         bondsResource?.data?.let { bonds = it }
+        if (bondsResource?.status == Status.SUCCESS) bondsLoadedKey = loadKey
         if (bondsResource?.status == Status.ERROR) {
             showMessage(context.getString(R.string.error_bond_load, bondsResource.message))
         }
     }
-    // The key of the observed load. An effect may run after refreshKey has already changed.
-    val closedLoadKey = refreshKey
     LaunchedEffect(closedResource) {
         closedResource?.data?.let { closedBonds = it }
         if (closedResource?.status == Status.SUCCESS) {
-            redeemBlockedFrom?.let { if (closedLoadKey >= it) redeemBlockedFrom = null }
+            closedLoadedKey = loadKey
+            redeemBlockedFrom?.let { if (loadKey >= it) redeemBlockedFrom = null }
         }
         if (closedResource?.status == Status.ERROR) {
             showMessage(context.getString(R.string.error_bond_closed_load, closedResource.message))
@@ -179,8 +187,22 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
 
     var ratesBondId by rememberSaveable { mutableStateOf<Long?>(null) }
     var ratesError by rememberSaveable { mutableStateOf<String?>(null) }
+    // Only fields touched by the user, by period number. A HashMap can be saved in the instance state.
+    var rateTexts by rememberSaveable { mutableStateOf(HashMap<Int, String>()) }
     var ratesLiveData by remember { mutableStateOf<LiveData<Resource<BondDetails>>?>(null) }
     val ratesResource = observeResource(ratesLiveData)
+
+    // Cards with the payouts shown.
+    var expandedPayouts by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    fun togglePayouts(card: String) {
+        expandedPayouts = ArrayList(expandedPayouts).apply { if (!remove(card)) add(card) }
+    }
+
+    fun openRates(bondId: Long) {
+        ratesError = null
+        rateTexts = HashMap()
+        ratesBondId = bondId
+    }
 
     var redeemBondId by rememberSaveable { mutableStateOf<Long?>(null) }
     var redeemError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -216,7 +238,10 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 ratesLiveData = null
                 ratesBondId = null
                 ratesResource.data?.let { updated ->
-                    bonds = bonds?.map { if (it.id == updated.id) updated else it }
+                    // A bond with no quantity left has just been redeemed.
+                    bonds = bonds
+                        ?.map { if (it.id == updated.id) updated else it }
+                        ?.filter { it.quantity > 0 }
                 }
                 refreshKey += 1
                 showMessage(context.getString(R.string.success_bond_rates))
@@ -253,8 +278,12 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
 
     // The rates form is gone together with its bond, so its error has to be shown elsewhere.
     // A pending request is waited for, because it may still bring an error to show.
-    LaunchedEffect(bonds, ratesError, ratesLiveData) {
-        if (ratesLiveData == null && ratesBondId != null && bonds?.none { it.id == ratesBondId } == true) {
+    // A bond may move between the lists, so both have to be loaded again before it counts as gone.
+    LaunchedEffect(bonds, closedBonds, bondsLoadedKey, closedLoadedKey, ratesError, ratesLiveData) {
+        val listsLoaded = bondsLoadedKey == refreshKey && closedLoadedKey == refreshKey
+        if (ratesLiveData == null && ratesBondId != null && listsLoaded &&
+            bonds?.none { it.id == ratesBondId } == true && closedBonds?.none { it.id == ratesBondId } == true
+        ) {
             ratesBondId = null
             ratesError?.let { showMessage(it) }
             ratesError = null
@@ -270,7 +299,11 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     }
 
     val redeemBond = bonds?.firstOrNull { it.id == redeemBondId }
-    val ratesBond = bonds?.firstOrNull { it.id == ratesBondId }
+    val foundRatesTarget = ratesBondId?.let { ratesTarget(it, bonds.orEmpty(), closedBonds.orEmpty()) }
+    // Keeps the form open while the bond moves from one list to the other.
+    var lastRatesTarget by remember { mutableStateOf<RatesTarget?>(null) }
+    SideEffect { foundRatesTarget?.let { lastRatesTarget = it } }
+    val ratesTarget = foundRatesTarget ?: lastRatesTarget?.takeIf { it.id == ratesBondId }
     // Kept here, because the list is not composed while a form is open.
     val listState = rememberLazyListState()
     val closedListState = rememberLazyListState()
@@ -280,7 +313,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     Scaffold(
         scaffoldState = scaffoldState,
         floatingActionButton = {
-            if (!showForm && ratesBond == null && redeemBond == null && selectedTab == 0) {
+            if (!showForm && ratesTarget == null && redeemBond == null && selectedTab == 0) {
                 val addLabel = stringResource(id = R.string.bond_add)
                 FloatingActionButton(
                     onClick = {
@@ -314,10 +347,12 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                         }
                     }
                 )
-            } else if (ratesBond != null) {
+            } else if (ratesTarget != null) {
                 BackHandler { if (!hasPendingMutation()) ratesBondId = null }
                 RatesFormContent(
-                    bond = ratesBond,
+                    bond = ratesTarget,
+                    texts = rateTexts,
+                    onTextsChange = { rateTexts = it },
                     enabled = !isMutating,
                     error = ratesError,
                     onError = { ratesError = it },
@@ -325,7 +360,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                     onSubmit = { request ->
                         if (!hasPendingMutation()) {
                             ratesError = null
-                            ratesLiveData = bondViewModel.updateRates(ratesBond.id, request)
+                            ratesLiveData = bondViewModel.updateRates(ratesTarget.id, request)
                         }
                     }
                 )
@@ -373,10 +408,9 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                                 bond = it,
                                 accountName = accountName(accounts, it.accountId),
                                 enabled = !isMutating,
-                                onEditRates = {
-                                    ratesError = null
-                                    ratesBondId = it.id
-                                },
+                                payoutsExpanded = "active${it.id}" in expandedPayouts,
+                                onTogglePayouts = { togglePayouts("active${it.id}") },
+                                onEditRates = { openRates(it.id) },
                                 onRedeem = {
                                     redeemError = null
                                     redeemBondId = it.id
@@ -390,7 +424,14 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                             key = { it.redemptionId },
                             state = closedListState
                         ) {
-                            ClosedBondCard(bond = it, accountName = accountName(accounts, it.accountId))
+                            ClosedBondCard(
+                                bond = it,
+                                accountName = accountName(accounts, it.accountId),
+                                enabled = !isMutating,
+                                payoutsExpanded = "closed${it.redemptionId}" in expandedPayouts,
+                                onTogglePayouts = { togglePayouts("closed${it.redemptionId}") },
+                                onEditRates = { openRates(it.id) }
+                            )
                         }
                     }
                 }
@@ -408,6 +449,8 @@ private fun BondCard(
     bond: BondDetails,
     accountName: String,
     enabled: Boolean,
+    payoutsExpanded: Boolean,
+    onTogglePayouts: () -> Unit,
     onEditRates: () -> Unit,
     onRedeem: () -> Unit
 ) {
@@ -421,11 +464,21 @@ private fun BondCard(
         LabelValue(R.string.bond_purchase_price, bond.purchasePrice.asMoney())
         LabelValue(R.string.bond_purchase_date, bond.purchaseDate)
         LabelValue(R.string.bond_maturity_date, bond.maturityDate)
+        bond.maturityPaymentDate?.takeIf { it != bond.maturityDate }?.let {
+            LabelValue(R.string.bond_maturity_payment_date, it)
+        }
+        if (bond.missingRates.isNotEmpty()) {
+            Text(
+                text = stringResource(id = R.string.bond_missing_rates, bond.missingRates.joinToString(", ")),
+                color = MaterialTheme.colors.error
+            )
+        }
         LabelValue(R.string.bond_current_rate, currentRate(bond))
         bond.margin?.let { LabelValue(R.string.bond_margin, percent(it)) }
         bond.earlyRedemptionFee?.let { LabelValue(R.string.bond_fee, it.asMoney()) }
         ValuationRows(bond.valuation)
         bond.valuation.ifRedeemedToday?.let { RedemptionRows(it) }
+        PayoutRows(bond.periods, payoutsExpanded, onTogglePayouts)
         if (bond.editablePeriods(LocalDate.now()).isNotEmpty()) {
             OutlinedButton(onClick = onEditRates, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(id = R.string.bond_edit_rates))
@@ -438,7 +491,14 @@ private fun BondCard(
 }
 
 @Composable
-private fun ClosedBondCard(bond: ClosedBond, accountName: String) {
+private fun ClosedBondCard(
+    bond: ClosedBond,
+    accountName: String,
+    enabled: Boolean,
+    payoutsExpanded: Boolean,
+    onTogglePayouts: () -> Unit,
+    onEditRates: () -> Unit
+) {
     InvestmentCard {
         Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
@@ -446,12 +506,88 @@ private fun ClosedBondCard(bond: ClosedBond, accountName: String) {
         LabelValue(R.string.bond_purchase_price, bond.purchasePrice.asMoney())
         LabelValue(R.string.bond_purchase_date, bond.purchaseDate)
         LabelValue(R.string.bond_redeemed_on, bond.redemptionDate)
+        if (bond.price == null) {
+            Text(text = stringResource(id = R.string.bond_redeemed_at_maturity))
+        }
         bond.price?.let { LabelValue(R.string.bond_redemption_price, it.asMoney()) }
         LabelValue(R.string.bond_payout, bond.payout.asMoney())
         LabelValue(R.string.deposit_net_interest, bond.netProfit.asMoney(), bold = true)
         bond.grossInterest?.let { LabelValue(R.string.deposit_gross_interest, it.asMoney()) }
         bond.tax?.let { LabelValue(R.string.deposit_tax, it.asMoney()) }
+        PayoutRows(bond.periods, payoutsExpanded, onTogglePayouts)
+        if (bond.editablePeriods(LocalDate.now()).isNotEmpty()) {
+            OutlinedButton(onClick = onEditRates, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(text = stringResource(id = R.string.bond_edit_rates))
+            }
+        }
     }
+}
+
+/** Interest already paid. Nothing is shown when no period is settled. */
+@Composable
+private fun PayoutRows(periods: List<BondPeriod>, expanded: Boolean, onToggle: () -> Unit) {
+    val settled = periods.mapNotNull { period -> period.settlement?.let { period.number to it } }
+    if (settled.isEmpty()) return
+    LabelValue(R.string.bond_paid_interest, settled.sumOf { it.second.netInterest }.asMoney())
+    TextButton(onClick = onToggle) {
+        Text(text = stringResource(id = if (expanded) R.string.bond_hide_payouts else R.string.bond_show_payouts))
+    }
+    if (!expanded) return
+    settled.forEach { (number, settlement) ->
+        LabelValue(
+            label = stringResource(id = R.string.bond_payout_period, number, settlement.date),
+            value = settlement.netInterest.asMoney()
+        )
+        Text(
+            text = stringResource(
+                id = R.string.bond_payout_details,
+                settlement.grossInterest.asMoney(),
+                settlement.tax.asMoney()
+            ),
+            style = MaterialTheme.typography.caption
+        )
+    }
+}
+
+/** What the rates form needs, taken from the active bond or from its redemption. */
+private class RatesTarget(
+    val id: Long,
+    val type: String,
+    val series: String,
+    val editablePeriods: List<BondPeriod>,
+    /** All periods, with the settlements known from any list. */
+    val periods: List<BondPeriod>,
+    val maturityBooked: Boolean,
+    val input: (Map<Int, String>) -> DepositInput<UpdateBondRatesRequest>
+)
+
+private fun ratesTarget(id: Long, bonds: List<BondDetails>, closedBonds: List<ClosedBond>): RatesTarget? {
+    val active = bonds.firstOrNull { it.id == id }
+    val redemptions = closedBonds.filter { it.id == id }
+    // A redemption at maturity has no price.
+    val atMaturity = redemptions.firstOrNull { it.price == null }
+    val closed = atMaturity ?: redemptions.firstOrNull()
+    val periods = active?.periods ?: closed?.periods ?: return null
+    // Redemptions made at different times may have different periods settled.
+    val settlements = (periods + redemptions.flatMap { it.periods })
+        .mapNotNull { period -> period.settlement?.let { period.number to it } }
+        .toMap()
+    val today = LocalDate.now()
+    return RatesTarget(
+        id = id,
+        type = active?.type ?: closed!!.type,
+        series = active?.series ?: closed!!.series,
+        editablePeriods = active?.editablePeriods(today) ?: closed!!.editablePeriods(today),
+        periods = periods.map { it.copy(settlement = settlements[it.number]) },
+        maturityBooked = atMaturity != null,
+        input = { texts ->
+            if (active != null) {
+                bondRatesInput(active, LocalDate.now(), texts)
+            } else {
+                bondRatesInput(closed!!, LocalDate.now(), texts)
+            }
+        }
+    )
 }
 
 @Composable
@@ -486,7 +622,9 @@ private fun RedemptionRows(redemption: BondRedemption) {
 /** Not a dialog: a Material dialog breaks when its content is taller than the screen. */
 @Composable
 private fun RatesFormContent(
-    bond: BondDetails,
+    bond: RatesTarget,
+    texts: HashMap<Int, String>,
+    onTextsChange: (HashMap<Int, String>) -> Unit,
     enabled: Boolean,
     error: String?,
     onError: (String) -> Unit,
@@ -494,8 +632,47 @@ private fun RatesFormContent(
     onSubmit: (UpdateBondRatesRequest) -> Unit
 ) {
     val context = LocalContext.current
-    // Only fields touched by the user, by period number. A HashMap can be saved in the instance state.
-    var texts by rememberSaveable(key = "bondRates${bond.id}") { mutableStateOf(HashMap<Int, String>()) }
+    var showWarning by rememberSaveable { mutableStateOf(false) }
+
+    /** Sends the request, or asks first when [confirmed] is false and booked money would change. */
+    fun save(confirmed: Boolean) {
+        when (val input = bond.input(texts)) {
+            is DepositInput.Valid ->
+                if (!confirmed &&
+                    changesBookedAmount(bond.type, bond.periods, input.value.rates, bond.maturityBooked)
+                ) {
+                    showWarning = true
+                } else {
+                    showWarning = false
+                    onSubmit(input.value)
+                }
+            is DepositInput.Invalid -> {
+                showWarning = false
+                onError(context.getString(input.message))
+            }
+        }
+    }
+
+    if (showWarning) {
+        AlertDialog(
+            onDismissRequest = { showWarning = false },
+            title = { Text(text = stringResource(id = R.string.bond_booked_change_title)) },
+            text = { Text(text = stringResource(id = R.string.bond_booked_change_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { save(confirmed = true) },
+                    modifier = Modifier.testTag(BondTestTags.RatesWarningConfirm)
+                ) {
+                    Text(text = stringResource(id = R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWarning = false }) {
+                    Text(text = stringResource(id = R.string.cancel))
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -515,13 +692,13 @@ private fun RatesFormContent(
                 style = MaterialTheme.typography.h5
             )
             Text(text = stringResource(id = R.string.bond_rates_hint), style = MaterialTheme.typography.caption)
-            bond.editablePeriods(LocalDate.now()).forEach { period ->
+            bond.editablePeriods.forEach { period ->
                 DecimalField(
                     label = stringResource(id = R.string.bond_rate_period, period.number, period.startDate),
                     value = texts[period.number] ?: savedRateText(period),
                     enabled = enabled,
                     modifier = Modifier.testTag(BondTestTags.rateField(period.number))
-                ) { texts = HashMap(texts).apply { put(period.number, it) } }
+                ) { onTextsChange(HashMap(texts).apply { put(period.number, it) }) }
             }
         }
         // Outside the scrolled part, so the error and the buttons are always visible.
@@ -534,12 +711,7 @@ private fun RatesFormContent(
                 Text(text = stringResource(id = R.string.cancel))
             }
             Button(
-                onClick = {
-                    when (val input = bondRatesInput(bond, LocalDate.now(), texts)) {
-                        is DepositInput.Valid -> onSubmit(input.value)
-                        is DepositInput.Invalid -> onError(context.getString(input.message))
-                    }
-                },
+                onClick = { save(confirmed = false) },
                 enabled = enabled,
                 modifier = Modifier.testTag(BondTestTags.RatesConfirm)
             ) {
