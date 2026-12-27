@@ -176,6 +176,14 @@ class BondApiServiceTest {
         assertEquals("2026-12-28", closed.maturityPaymentDate)
     }
 
+    /** A period without a rate has a null source, and the field may also be left out. */
+    @Test
+    fun getBonds_readsRateSourceOfEachPeriod() = runBlocking {
+        val bond = helper("[$RATE_SOURCES_JSON]").getBonds().body()!!.single()
+
+        assertEquals(listOf("MANUAL", "NBP", "GUS", null, null), bond.periods.map { it.rateSource })
+    }
+
     /** The API answers a deletion with 200 and no content at all. */
     @Test
     fun deleteBond_sendsDeleteAndAcceptsEmptyBody() = runBlocking {
@@ -258,6 +266,7 @@ class BondApiServiceTest {
 
     private companion object {
         const val KEY = "bond-request-key-0001"
+        const val TOS_FIELDS_WITHOUT_PERIODS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3"""
         const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,"purchasedQuantity":3,
             "purchasePrice":100.00,"nominalValue":300.00,"purchaseDate":"2026-12-10","maturityDate":"2029-12-10",
             "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"missingRates":[],"deductedFromAccount":true,
@@ -323,6 +332,13 @@ class BondApiServiceTest {
             "earlyRedemptionFee":0.50,"periods":[$SETTLED_PERIOD],"redemptionDate":"2026-12-28","price":null,
             "payout":10034.83,"netProfit":34.83,"grossInterest":43.00,"tax":8.17,
             "maturityPaymentDate":"2026-12-28"}"""
+        const val RATE_SOURCES_JSON = """{$TOS_FIELDS_WITHOUT_PERIODS,"periods":[
+            {"number":1,"startDate":"2026-12-10","endDate":"2027-12-10","annualRate":4.40,"rateSource":"MANUAL"},
+            {"number":2,"startDate":"2027-12-10","endDate":"2028-12-10","annualRate":4.40,"rateSource":"NBP"},
+            {"number":3,"startDate":"2028-12-10","endDate":"2029-12-10","annualRate":4.40,"rateSource":"GUS"},
+            {"number":4,"startDate":"2029-12-10","endDate":"2030-12-10","annualRate":null,"rateSource":null},
+            {"number":5,"startDate":"2030-12-10","endDate":"2031-12-10","annualRate":null}]}"""
+
         val settlement =
             BondSettlement("2026-11-16", BigDecimal("33.00"), BigDecimal("6.27"), BigDecimal("26.73"))
 

@@ -1939,6 +1939,108 @@ class BondScreenTest {
         assertEquals(listOf(CLOSED_ID to ratesRequest(3 to "4.5")), bonds.updateCalls.toList())
     }
 
+    // Rate sources
+
+    @Test
+    fun card_showsSourceOfCurrentPeriodRightAfterItsRate() {
+        val sources = listOf(
+            "OTS0101" to "MANUAL",
+            "OTS0202" to "NBP",
+            "OTS0303" to "GUS",
+            "OTS0404" to "OTHER"
+        )
+        bonds.items = sources.mapIndexed { index, (series, source) -> sourcedBond(index + 1L, series, source) }
+        openList("OTS0101")
+
+        val shown = listOf(
+            text(R.string.bond_rate_source_manual),
+            text(R.string.bond_rate_source_nbp),
+            text(R.string.bond_rate_source_gus),
+            "OTHER"
+        )
+        assertEquals(listOf("ręczna", "NBP", "GUS", "OTHER"), shown)
+        assertEquals("Źródło oprocentowania", text(R.string.bond_rate_source))
+        sources.map { it.first }.zip(shown).forEach { (series, source) ->
+            val texts = cardTexts(series)
+            assertRow(texts, R.string.bond_rate_source, source)
+            assertEquals(
+                "$texts",
+                texts.indexOf(text(R.string.bond_current_rate)) + 2,
+                texts.indexOf(text(R.string.bond_rate_source))
+            )
+        }
+    }
+
+    /** The source of an earlier period must not stand in for the current one. */
+    @Test
+    fun card_hasNoSourceRowWithoutSourceOrCurrentPeriod() {
+        val matured = periodOf(1, today.minusMonths(3), today, "3.00").copy(rateSource = "NBP")
+        bonds.items = listOf(sourcedBond(1, "OTS0101", null), bondOf(2, "OTS0202", listOf(matured)))
+        openList("OTS0101")
+
+        assertAbsent(cardTexts("OTS0101"), R.string.bond_rate_source)
+        assertAbsent(cardTexts("OTS0202"), R.string.bond_rate_source)
+    }
+
+    @Test
+    fun ratesForm_showsSavedSourceUnderEachFieldWhichHasOne() {
+        val bond = rorBond()
+        val sources = listOf("MANUAL", "NBP", "OTHER", null)
+        openRates(
+            bond.copy(periods = bond.periods.mapIndexed { i, p -> p.copy(rateSource = sources.getOrNull(i)) })
+        )
+
+        assertSourceCaptions()
+        // Typing does not change what is saved.
+        typeRate(2, "4,25")
+        typeRate(4, "3,75")
+        closeSoftKeyboard()
+        assertSourceCaptions()
+    }
+
+    @Test
+    fun closedRatesForm_showsSavedSources() {
+        val bond = closedRor(price = "100.00")
+        openClosedRates(
+            bond.copy(periods = bond.periods.map { if (it.number == 1) it.copy(rateSource = "GUS") else it })
+        )
+
+        val caption = sourceCaption(text(R.string.bond_rate_source_gus))
+        composeRule.onNode(inRatesForm(caption)).assertExists()
+        assertEquals(1, sourceCaptionCount())
+    }
+
+    /** The first period has ended with another source; the second one is current. */
+    private fun sourcedBond(id: Long, series: String, source: String?) = bondOf(
+        id,
+        series,
+        listOf(
+            periodOf(1, today.minusMonths(2), today.minusMonths(1), "3.00").copy(rateSource = "EARLIER"),
+            periodOf(2, today.minusMonths(1), today.plusMonths(1), "3.00").copy(rateSource = source)
+        )
+    )
+
+    private fun sourceCaption(source: String) = context.getString(R.string.bond_rate_source_caption, source)
+
+    private fun sourceCaptionCount(): Int = composeRule.onAllNodes(
+        hasText(sourceCaption(""), substring = true) and hasAnyAncestor(hasTestTag(BondTestTags.RatesForm))
+    ).fetchSemanticsNodes().size
+
+    /** Periods 1-3 of the open form have a source, period 4 has none. */
+    private fun assertSourceCaptions() {
+        assertEquals("Źródło: X", sourceCaption("X"))
+        val shown = listOf(text(R.string.bond_rate_source_manual), text(R.string.bond_rate_source_nbp), "OTHER")
+        assertEquals(shown.size, sourceCaptionCount())
+        // Positions, unlike bounds, are not clipped by the scrolled area.
+        fun y(matcher: SemanticsMatcher) = composeRule.onNode(matcher).fetchSemanticsNode().positionInRoot.y
+        shown.forEachIndexed { index, source ->
+            val caption = y(inRatesForm(sourceCaption(source)))
+            val above = y(hasTestTag(BondTestTags.rateField(index + 1)))
+            val below = y(hasTestTag(BondTestTags.rateField(index + 2)))
+            assertTrue("$source at $caption is not between $above and $below", caption > above && caption < below)
+        }
+    }
+
     // Deleting
 
     @Test

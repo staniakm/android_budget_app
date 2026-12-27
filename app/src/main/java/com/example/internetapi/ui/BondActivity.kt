@@ -528,6 +528,7 @@ private fun BondCard(
             )
         }
         LabelValue(R.string.bond_current_rate, currentRate(bond))
+        bond.currentPeriod(LocalDate.now())?.rateSource?.let { LabelValue(R.string.bond_rate_source, rateSourceText(it)) }
         bond.margin?.let { LabelValue(R.string.bond_margin, percent(it)) }
         bond.earlyRedemptionFee?.let { LabelValue(R.string.bond_fee, it.asMoney()) }
         ValuationRows(bond.valuation)
@@ -796,6 +797,12 @@ private fun RatesFormContent(
                     enabled = enabled,
                     modifier = Modifier.testTag(BondTestTags.rateField(period.number))
                 ) { onTextsChange(HashMap(texts).apply { put(period.number, it) }) }
+                period.rateSource?.let {
+                    Text(
+                        text = stringResource(id = R.string.bond_rate_source_caption, rateSourceText(it)),
+                        style = MaterialTheme.typography.caption
+                    )
+                }
             }
         }
         // Outside the scrolled part, so the error and the buttons are always visible.
@@ -930,6 +937,14 @@ private fun RedeemFormContent(
 
 private fun savedRateText(period: BondPeriod): String =
     period.annualRate?.stripTrailingZeros()?.toPlainString()?.replace('.', ',').orEmpty()
+
+@Composable
+private fun rateSourceText(source: String): String = when (source) {
+    "MANUAL" -> stringResource(id = R.string.bond_rate_source_manual)
+    "NBP" -> stringResource(id = R.string.bond_rate_source_nbp)
+    "GUS" -> stringResource(id = R.string.bond_rate_source_gus)
+    else -> source
+}
 
 @Composable
 private fun currentRate(bond: BondDetails): String {

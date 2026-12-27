@@ -227,4 +227,9 @@
     <string name="bond_redeemed_at_maturity">Wykup w terminie</string>
     <string name="bond_booked_change_title">Zmienić zaksięgowane kwoty?</string>
     <string name="bond_booked_change_text">Ta poprawka zmieni już zaksięgowaną wypłatę, przychód i saldo konta. Saldo może spaść poniżej zera.</string>
+    <string name="bond_rate_source">Źródło oprocentowania</string>
+    <string name="bond_rate_source_caption">Źródło: %1$s</string>
+    <string name="bond_rate_source_manual">ręczna</string>
+    <string name="bond_rate_source_nbp">NBP</string>
+    <string name="bond_rate_source_gus">GUS</string>
 </resources>

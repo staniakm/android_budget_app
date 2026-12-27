@@ -23,7 +23,9 @@ data class BondPeriod(
     /** Day the interest of this period is paid to the account. Null for bonds which pay it at redemption. */
     val paymentDate: String? = null,
     /** What was booked for this period. Null until it is paid. */
-    val settlement: BondSettlement? = null
+    val settlement: BondSettlement? = null,
+    /** "MANUAL", "NBP" or "GUS". Null when there is no rate. */
+    val rateSource: String? = null
 )
 
 /** Amounts are totals for all bonds. */

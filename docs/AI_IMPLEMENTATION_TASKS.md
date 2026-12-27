@@ -573,7 +573,7 @@ Manage term deposits through the `/api/deposits` endpoints of homeBudgetKotlinAp
 
 ## TASK-30: Treasury bonds panel (P1)
 
-**Status:** IN PROGRESS
+**Status:** TESTING
 
 ### Goal
 Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
@@ -601,7 +601,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 - [x] Stage 5 (deleting a bond added by mistake): tests first, separate implementation author, diff reviewed, refund checked through the UI on the local test API.
 - [x] Stage 6 (Idempotency-Key for deposits, bonds and redemption): tests first, separate implementation author and verifier; one saved entry after a font change and after process death on the local test API.
 - [ ] Found, not fixed (older behaviour): after process death the app can restore an API screen with the default server address instead of the configured one.
-- [ ] Later stages: deletion, protection against duplicate submissions, rates fetched by the API.
+- [x] Stage 7 (rate source shown on the card and in the rates form): tests first; 161 screen tests passed.
 
 ### Acceptance criteria
 - Series, maturity date and nominal value come from the API and are not calculated in the app.
