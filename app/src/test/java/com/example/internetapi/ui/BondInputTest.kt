@@ -7,6 +7,7 @@ import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.BondValuation
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -256,6 +257,145 @@ class BondInputTest {
         assertInvalidRates(R.string.error_deposit_rate, mapOf(3 to "1", 2 to "", 1 to "x"))
         assertInvalidRates(R.string.error_bond_rate_removed, mapOf(4 to "x", 3 to "1", 2 to "", 1 to "5"))
         assertInvalidRates(R.string.error_bond_rate_below_margin, mapOf(4 to "x", 3 to "1", 1 to "5"))
+    }
+
+    // Early redemption
+
+    @Test
+    fun redeemForm_buildsRequestAndKeepsMissingDate() {
+        assertRedeem(RedeemBondRequest(40, BigDecimal("99.70"), null), redeemForm("40", "99,70"))
+        assertRedeem(RedeemBondRequest(40, BigDecimal("99.70"), null), redeemForm(" 40 ", "99.70"))
+        assertRedeem(
+            RedeemBondRequest(1, BigDecimal("100.81"), "2026-12-10"),
+            redeemForm("1", "100,81", LocalDate.of(2026, 12, 10))
+        )
+        // A date equal to today is sent as chosen.
+        assertRedeem(RedeemBondRequest(1, BigDecimal("100"), "2026-12-26"), redeemForm("1", "100", today))
+    }
+
+    @Test
+    fun redeemForm_acceptsQuantityFromOneToRemaining() {
+        listOf("1" to 1, "100" to 100).forEach { (text, quantity) ->
+            assertRedeem(RedeemBondRequest(quantity, BigDecimal("100")), redeemForm(text, "100"))
+        }
+        listOf("", " ", "0", "-1", "1.0", "1,5", "1e3", "abc", "101", "4294967297", "99999999999999999999").forEach {
+            assertInvalidRedeem(R.string.error_bond_redeem_quantity, redeemForm(it, "100"))
+        }
+        // Only the bonds which are left count, not all the bought ones.
+        val partlyRedeemed = savedBond.copy(quantity = 60, purchasedQuantity = 100)
+        assertInvalidRedeem(R.string.error_bond_redeem_quantity, redeemForm("61", "100"), partlyRedeemed)
+        assertRedeem(RedeemBondRequest(60, BigDecimal("100")), redeemForm("60", "100"), partlyRedeemed)
+    }
+
+    @Test
+    fun redeemForm_checksPrice() {
+        listOf("0,01" to "0.01", "99.5" to "99.5", "100000" to "100000", "100000,00" to "100000.00").forEach {
+            assertRedeem(RedeemBondRequest(1, BigDecimal(it.second)), redeemForm("1", it.first))
+        }
+        listOf("", " ", "0", "0,00", "-1", "100000,01", "99,900", "1e2", "x").forEach {
+            assertInvalidRedeem(R.string.error_bond_redeem_price, redeemForm("1", it))
+        }
+    }
+
+    @Test
+    fun redeemForm_checksDate() {
+        assertInvalidRedeem(R.string.error_bond_redeem_date_future, redeemForm("1", "100", today.plusDays(1)))
+        // The bond of this test was recorded on 2026-10-15.
+        assertInvalidRedeem(
+            R.string.error_bond_redeem_date_recorded,
+            redeemForm("1", "100", LocalDate.of(2026, 10, 14))
+        )
+        assertRedeem(
+            RedeemBondRequest(1, BigDecimal("100"), "2026-10-15"),
+            redeemForm("1", "100", LocalDate.of(2026, 10, 15))
+        )
+    }
+
+    @Test
+    fun redeemForm_requiresDateBeforeMaturity() {
+        val waiting = savedBond.copy(maturityDate = "2026-12-20")
+
+        assertRedeem(
+            RedeemBondRequest(1, BigDecimal("100"), "2026-12-19"),
+            redeemForm("1", "100", LocalDate.of(2026, 12, 19)),
+            waiting
+        )
+        listOf(LocalDate.of(2026, 12, 20), today, null).forEach {
+            assertInvalidRedeem(R.string.error_bond_redeem_matured, redeemForm("1", "100", it), waiting)
+        }
+        assertInvalidRedeem(
+            R.string.error_bond_redeem_date_future,
+            redeemForm("1", "100", today.plusDays(1)),
+            waiting
+        )
+    }
+
+    @Test
+    fun redeemForm_reportsFirstFailureInFormOrder() {
+        val tooLate = today.plusDays(1)
+
+        assertInvalidRedeem(R.string.error_bond_redeem_quantity, redeemForm("x", "x", tooLate))
+        assertInvalidRedeem(R.string.error_bond_redeem_price, redeemForm("1", "x", tooLate))
+        assertInvalidRedeem(R.string.error_bond_redeem_date_future, redeemForm("1", "1", tooLate))
+    }
+
+    @Test
+    fun redemptionAmount_isQuantityTimesPriceOrNullForInvalidText() {
+        listOf(
+            Triple("40", "99,70", "3988.00"),
+            Triple(" 1 000 ", "100,81", "100810.00"),
+            Triple("1", "0.01", "0.01"),
+            Triple("3", "100000", "300000.00")
+        ).forEach { (quantity, price, expected) ->
+            assertEquals("$quantity x $price", BigDecimal(expected), bondRedemptionAmount(quantity, price)?.setScale(2))
+        }
+        listOf("", " ", "0", "-1", "1,5", "x").forEach { assertNull(it, bondRedemptionAmount(it, "100")) }
+        listOf("", " ", "0", "-1", "100000,01", "1,234", "x").forEach { assertNull(it, bondRedemptionAmount("1", it)) }
+    }
+
+    @Test
+    fun interestPaidSeparately_fromOneToSevenDaysAfterPayment() {
+        val paid = BondPeriod(1, "2026-10-15", "2026-11-15", BigDecimal("4.10"), "2026-11-16")
+        val bond = savedBond.copy(periods = listOf(paid))
+        val payment = LocalDate.of(2026, 11, 16)
+
+        mapOf(-1L to null, 0L to null, 1L to paid, 7L to paid, 8L to null).forEach { (days, expected) ->
+            assertEquals("$days days", expected, interestPaidSeparately(bond, payment.plusDays(days)))
+        }
+    }
+
+    @Test
+    fun interestPaidSeparately_picksThePeriodOfTheRedemptionDate() {
+        val first = BondPeriod(1, "2026-10-15", "2026-11-15", BigDecimal("4.10"), "2026-11-16")
+        val second = BondPeriod(2, "2026-11-15", "2026-12-15", BigDecimal("4.25"), "2026-12-15")
+        val bond = savedBond.copy(periods = listOf(first, second))
+
+        assertEquals(first, interestPaidSeparately(bond, LocalDate.of(2026, 11, 18)))
+        assertEquals(second, interestPaidSeparately(bond, LocalDate.of(2026, 12, 18)))
+        assertNull(interestPaidSeparately(bond, LocalDate.of(2026, 12, 1)))
+    }
+
+    /** Interest paid before the bond was recorded is history, which the app never books. */
+    @Test
+    fun interestPaidSeparately_ignoresPaymentsBeforeRecordingAndPeriodsWithoutPaymentDate() {
+        val period = BondPeriod(1, "2026-10-15", "2026-11-15", BigDecimal("4.10"), "2026-11-16")
+        val bond = savedBond.copy(periods = listOf(period))
+        val date = LocalDate.of(2026, 11, 18)
+
+        assertNull(interestPaidSeparately(bond.copy(recordedDate = "2026-11-17"), date))
+        assertEquals(period, interestPaidSeparately(bond.copy(recordedDate = "2026-11-16"), date))
+        assertNull(interestPaidSeparately(bond.copy(periods = listOf(period.copy(paymentDate = null))), date))
+    }
+
+    private fun redeemForm(quantity: String, price: String, date: LocalDate? = null) =
+        BondRedeemForm(quantity, price, date)
+
+    private fun assertRedeem(expected: RedeemBondRequest, form: BondRedeemForm, bond: BondDetails = savedBond) {
+        assertEquals(form.toString(), DepositInput.Valid(expected), form.toRequest(bond, today))
+    }
+
+    private fun assertInvalidRedeem(message: Int, form: BondRedeemForm, bond: BondDetails = savedBond) {
+        assertEquals(form.toString(), DepositInput.Invalid(message), form.toRequest(bond, today))
     }
 
     private fun assertRates(expected: List<Pair<Int, String>>, texts: Map<Int, String>, date: LocalDate = today) {

@@ -10,7 +10,9 @@ import com.example.internetapi.models.BondPeriod
 import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.BondValuation
+import com.example.internetapi.models.ClosedBond
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.Status
 import com.example.internetapi.models.UpdateBondRatesRequest
 import com.example.internetapi.repository.BondRepository
@@ -117,6 +119,43 @@ class BondViewModelTest {
         )
     }
 
+    @Test
+    fun getClosedBonds_emitsLoadingThenClosedBonds() {
+        val result = viewModel.getClosedBonds()
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        assertEquals(listOf(closedBond), result.awaitUntilStatus(Status.SUCCESS).data)
+    }
+
+    @Test
+    fun getClosedBonds_emitsApiMessageOnError() {
+        helper.failWith("Service unavailable")
+
+        assertEquals("Service unavailable", viewModel.getClosedBonds().awaitUntilStatus(Status.ERROR).message)
+    }
+
+    @Test
+    fun redeemBond_emitsLoadingThenClosedBond() {
+        val redeemRequest = RedeemBondRequest(2, BigDecimal("100.81"), "2026-12-20")
+        val result = viewModel.redeemBond(7, redeemRequest)
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        assertEquals(closedBond, result.awaitUntilStatus(Status.SUCCESS).data)
+        assertEquals(listOf(7L to redeemRequest), helper.redeemed)
+    }
+
+    @Test
+    fun redeemBond_emitsApiMessageOnError() {
+        helper.failWith("Not enough bonds")
+
+        assertEquals(
+            "Not enough bonds",
+            viewModel.redeemBond(7, RedeemBondRequest(2, BigDecimal("100.81"))).awaitUntilStatus(Status.ERROR).message
+        )
+    }
+
     private fun <T> LiveData<Resource<T>>.awaitUntilStatus(target: Status): Resource<T> {
         var result: Resource<T>? = null
         val latch = CountDownLatch(1)
@@ -152,11 +191,36 @@ private val bond = BondDetails(
     valuation = BondValuation("2026-12-26", BigDecimal("0.57"), BigDecimal("300.57"), false, null)
 )
 
+private val closedBond = ClosedBond(
+    redemptionId = 5,
+    id = 1,
+    accountId = 1,
+    type = "TOS",
+    series = "TOS1229",
+    quantity = 2,
+    nominalValue = BigDecimal("200.00"),
+    purchasedQuantity = 3,
+    purchasePrice = BigDecimal("100.00"),
+    purchaseDate = "2026-12-10",
+    maturityDate = "2029-12-10",
+    recordedDate = "2026-12-10",
+    margin = null,
+    earlyRedemptionFee = BigDecimal("1.00"),
+    periods = listOf(BondPeriod(1, "2026-12-10", "2027-12-10", BigDecimal("4.40"))),
+    redemptionDate = "2026-12-20",
+    price = BigDecimal("100.81"),
+    payout = BigDecimal("201.62"),
+    netProfit = BigDecimal("1.62"),
+    grossInterest = null,
+    tax = null
+)
+
 private class FakeBondApiHelper : BondApiHelper {
     /** Holds responses back until completed, so LOADING can be observed. */
     val release = CompletableDeferred<Unit>()
     val created = mutableListOf<CreateBondRequest>()
     val updated = mutableListOf<Pair<Long, UpdateBondRatesRequest>>()
+    val redeemed = mutableListOf<Pair<Long, RedeemBondRequest>>()
     private var failure: String? = null
 
     fun failWith(message: String) {
@@ -174,6 +238,13 @@ private class FakeBondApiHelper : BondApiHelper {
     override suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails> {
         updated += id to request
         return respond(bond)
+    }
+
+    override suspend fun getClosedBonds(): Response<List<ClosedBond>> = respond(listOf(closedBond))
+
+    override suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond> {
+        redeemed += id to request
+        return respond(closedBond)
     }
 
     private suspend fun <T> respond(value: T): Response<T> {

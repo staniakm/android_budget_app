@@ -592,7 +592,12 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 - [x] Stage 2, step 2: implementation by another author, tests unchanged.
 - [x] Stage 2, step 3: verified through the UI on the local test API.
 - [x] Stage 2, step 4: a separate verifier found that the rates dialog broke with many periods; it was replaced by a full-screen form, tests first. The form was rechecked by its author only, with a 24-period DOR.
-- [ ] Later stages (paused): early redemption, automatic payouts, deletion, protection against duplicate submissions, rates fetched by the API.
+- [x] Stage 3 (early redemption): tests written first by an independent author, implementation by another author.
+- [x] Stage 3: checked by a separate verifier through the UI on the local test API; the rates form was rechecked too.
+- [x] Large fonts and small screens: a long value no longer squeezes out its label (test first).
+- [ ] Known until stage 6: recreating the Activity (font size, language, process death) while a redemption is pending allows a second redemption.
+- [ ] Minor, open: at font scale 2.0 on a 360 dp wide screen the closed tab label is clipped, and with the keyboard and a long error the redeem and rates forms leave almost no room for the focused field.
+- [ ] Later stages: automatic payouts, deletion, protection against duplicate submissions, rates fetched by the API.
 
 ### Acceptance criteria
 - Series, maturity date and nominal value come from the API and are not calculated in the app.

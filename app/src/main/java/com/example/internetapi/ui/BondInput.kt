@@ -2,9 +2,11 @@ package com.example.internetapi.ui
 
 import com.example.internetapi.R
 import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.BondPeriod
 import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -13,6 +15,8 @@ private val MAX_QUANTITY = BigDecimal("1000000")
 private val MAX_PRICE = BigDecimal("100")
 private val MAX_PERCENT = BigDecimal("100")
 private val MAX_FEE = BigDecimal("100")
+private val MAX_REDEMPTION_PRICE = BigDecimal("100000")
+private const val SEPARATE_INTEREST_DAYS = 7L
 
 /** A null [purchaseDate] means today, as decided by the server. */
 data class BondForm(
@@ -72,6 +76,48 @@ fun bondPurchaseAmount(quantity: String, purchasePrice: String): BigDecimal? {
     return parsePrice(purchasePrice)?.multiply(parsedQuantity)
 }
 
+/** A null [redemptionDate] means today, as decided by the server. The server also checks the price range. */
+data class BondRedeemForm(val quantity: String, val price: String, val redemptionDate: LocalDate?) {
+    fun toRequest(bond: BondDetails, today: LocalDate): DepositInput<RedeemBondRequest> {
+        val parsedQuantity = parseQuantity(quantity)?.takeIf { it <= bond.quantity.toBigDecimal() }
+            ?: return DepositInput.Invalid(R.string.error_bond_redeem_quantity)
+        val parsedPrice = parseRedemptionPrice(price)
+            ?: return DepositInput.Invalid(R.string.error_bond_redeem_price)
+        val date = redemptionDate ?: today
+        if (date > today) return DepositInput.Invalid(R.string.error_bond_redeem_date_future)
+        if (date < LocalDate.parse(bond.recordedDate)) {
+            return DepositInput.Invalid(R.string.error_bond_redeem_date_recorded)
+        }
+        if (date >= LocalDate.parse(bond.maturityDate)) {
+            return DepositInput.Invalid(R.string.error_bond_redeem_matured)
+        }
+
+        return DepositInput.Valid(
+            RedeemBondRequest(parsedQuantity.toInt(), parsedPrice, redemptionDate?.toString())
+        )
+    }
+}
+
+/** Total amount of the redemption, or null when either text is not valid. */
+fun bondRedemptionAmount(quantity: String, price: String): BigDecimal? {
+    val parsedQuantity = parseQuantity(quantity) ?: return null
+    return parseRedemptionPrice(price)?.multiply(parsedQuantity)
+}
+
+/**
+ * The period whose interest was paid shortly before [redemptionDate], so the user might
+ * count it in the redemption price. Payments before the bond was recorded are never booked.
+ */
+fun interestPaidSeparately(bond: BondDetails, redemptionDate: LocalDate): BondPeriod? {
+    val recordedDate = LocalDate.parse(bond.recordedDate)
+    return bond.periods.firstOrNull { period ->
+        val paymentDate = period.paymentDate?.let { LocalDate.parse(it) } ?: return@firstOrNull false
+        paymentDate >= recordedDate &&
+            redemptionDate > paymentDate &&
+            redemptionDate <= paymentDate.plusDays(SEPARATE_INTEREST_DAYS)
+    }
+}
+
 /** Collects the changed rates. Keys of [texts] are period numbers. */
 fun bondRatesInput(
     bond: BondDetails,
@@ -106,3 +152,6 @@ private fun parseQuantity(text: String): BigDecimal? =
 
 private fun parsePrice(text: String): BigDecimal? =
     parseDecimal(text, 2)?.takeIf { it > BigDecimal.ZERO && it <= MAX_PRICE }
+
+private fun parseRedemptionPrice(text: String): BigDecimal? =
+    parseDecimal(text, 2)?.takeIf { it > BigDecimal.ZERO && it <= MAX_REDEMPTION_PRICE }

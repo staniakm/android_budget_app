@@ -19,7 +19,9 @@ data class BondPeriod(
     val startDate: String,
     val endDate: String,
     /** Null until the rate of this period is entered. */
-    val annualRate: BigDecimal?
+    val annualRate: BigDecimal?,
+    /** Day the interest of this period is paid to the account. Null for bonds which pay it at redemption. */
+    val paymentDate: String? = null
 )
 
 /** Amounts are totals for all bonds of the purchase. Profits may be negative. */
@@ -59,7 +61,9 @@ data class BondDetails(
     /** Per single bond. */
     val earlyRedemptionFee: BigDecimal?,
     val periods: List<BondPeriod>,
-    val valuation: BondValuation
+    val valuation: BondValuation,
+    /** [quantity] counts only the bonds which are not redeemed. */
+    val purchasedQuantity: Int = quantity
 ) {
     /** Null when the bond has already matured. */
     fun currentPeriod(today: LocalDate): BondPeriod? =
@@ -73,6 +77,39 @@ data class BondDetails(
         return periods.filter { LocalDate.parse(it.startDate) < firstTooLate }
     }
 }
+
+/** One redemption. A bond redeemed in parts appears once for each part. */
+data class ClosedBond(
+    val redemptionId: Long,
+    val id: Long,
+    val accountId: Int,
+    val type: String,
+    val series: String,
+    val quantity: Int,
+    val nominalValue: BigDecimal,
+    val purchasedQuantity: Int,
+    /** Per single bond. */
+    val purchasePrice: BigDecimal,
+    val purchaseDate: String,
+    val maturityDate: String,
+    val recordedDate: String,
+    val margin: BigDecimal?,
+    /** Per single bond. */
+    val earlyRedemptionFee: BigDecimal?,
+    val periods: List<BondPeriod>,
+    val redemptionDate: String,
+    /** Per single bond. Null for redemption at maturity. */
+    val price: BigDecimal?,
+    val payout: BigDecimal,
+    /** May be negative. */
+    val netProfit: BigDecimal,
+    /** Null for early redemption, as [tax]. */
+    val grossInterest: BigDecimal?,
+    val tax: BigDecimal?
+)
+
+/** [price] is the net amount per bond which reached the account. A null date means today. */
+data class RedeemBondRequest(val quantity: Int, val price: BigDecimal, val redemptionDate: String? = null)
 
 /** Null fields are left out of the JSON, so the API applies its defaults. */
 data class CreateBondRequest(

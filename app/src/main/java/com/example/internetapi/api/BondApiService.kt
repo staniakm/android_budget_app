@@ -2,7 +2,9 @@ package com.example.internetapi.api
 
 import com.example.internetapi.constant.Constant.BONDS
 import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.ClosedBond
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import retrofit2.Response
 import retrofit2.http.Body
@@ -21,6 +23,12 @@ interface BondApiService {
 
     @PUT("$BONDS/{id}/rates")
     suspend fun updateRates(@Path("id") id: Long, @Body request: UpdateBondRatesRequest): Response<BondDetails>
+
+    @GET("$BONDS/closed")
+    suspend fun getClosedBonds(): Response<List<ClosedBond>>
+
+    @POST("$BONDS/{id}/redeem")
+    suspend fun redeemBond(@Path("id") id: Long, @Body request: RedeemBondRequest): Response<ClosedBond>
 }
 
 class BondApiHelperImpl @Inject constructor(private val apiService: BondApiService) : BondApiHelper {
@@ -31,10 +39,17 @@ class BondApiHelperImpl @Inject constructor(private val apiService: BondApiServi
 
     override suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails> =
         apiService.updateRates(id, request)
+
+    override suspend fun getClosedBonds(): Response<List<ClosedBond>> = apiService.getClosedBonds()
+
+    override suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond> =
+        apiService.redeemBond(id, request)
 }
 
 interface BondApiHelper {
     suspend fun getBonds(): Response<List<BondDetails>>
     suspend fun createBond(request: CreateBondRequest): Response<BondDetails>
     suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails>
+    suspend fun getClosedBonds(): Response<List<ClosedBond>>
+    suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond>
 }

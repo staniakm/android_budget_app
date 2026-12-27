@@ -6,7 +6,9 @@ import com.example.internetapi.models.BondRate
 import com.example.internetapi.models.BondRedemption
 import com.example.internetapi.models.BondType
 import com.example.internetapi.models.BondValuation
+import com.example.internetapi.models.ClosedBond
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
@@ -119,6 +121,39 @@ class BondApiServiceTest {
         assertEquals(coiBond, bond)
     }
 
+    @Test
+    fun getBonds_readsPurchasedQuantityAndPaymentDates() = runBlocking {
+        val bond = helper("[$PARTLY_REDEEMED_JSON]").getBonds().body()!!.single()
+
+        assertEquals(60, bond.quantity)
+        assertEquals(100, bond.purchasedQuantity)
+        assertEquals(listOf("2026-11-16", null), bond.periods.map { it.paymentDate })
+    }
+
+    @Test
+    fun getClosedBonds_readsAllFieldsAndNullsInApiOrder() = runBlocking {
+        val closed = helper("[$EARLY_JSON,$AT_MATURITY_JSON]").getClosedBonds().body()
+
+        assertRequest("GET", "/api/bonds/closed")
+        assertEquals(listOf(earlyRedemption, maturityRedemption), closed)
+    }
+
+    @Test
+    fun redeemBond_leavesOutMissingDateAndReadsClosedBond() = runBlocking {
+        val closed = helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(40, BigDecimal("99.70"))).body()
+
+        assertRequest("POST", "/api/bonds/7/redeem")
+        assertBody("""{"quantity":40,"price":99.70}""")
+        assertEquals(earlyRedemption, closed)
+    }
+
+    @Test
+    fun redeemBond_sendsRedemptionDate() = runBlocking {
+        helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(1, BigDecimal("100.81"), "2026-12-10"))
+
+        assertBody("""{"quantity":1,"price":100.81,"redemptionDate":"2026-12-10"}""")
+    }
+
     private fun assertRequest(method: String, path: String) {
         assertEquals(method, sentRequest.method)
         assertEquals(path, sentRequest.url.encodedPath)
@@ -152,7 +187,7 @@ class BondApiServiceTest {
     }
 
     private companion object {
-        const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,
+        const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,"purchasedQuantity":3,
             "purchasePrice":100.00,"nominalValue":300.00,"purchaseDate":"2026-12-10","maturityDate":"2029-12-10",
             "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"periods":[
             {"number":1,"startDate":"2026-12-10","endDate":"2027-12-10","annualRate":4.40},
@@ -166,7 +201,7 @@ class BondApiServiceTest {
             "grossProfit":-38.00,"tax":0.00,"netProfit":-38.00,"payout":9962.00}}}"""
         const val MATURED_JSON = """{$TOS_FIELDS,"valuation":{"date":"2026-12-26","accruedInterest":13.20,
             "currentValue":313.20,"estimated":false,"ifRedeemedToday":null}}"""
-        const val COI_JSON = """{"id":2,"accountId":1,"type":"COI","series":"COI1230","quantity":50,
+        const val COI_JSON = """{"id":2,"accountId":1,"type":"COI","series":"COI1230","quantity":50,"purchasedQuantity":50,
             "purchasePrice":99.90,"nominalValue":5000.00,"purchaseDate":"2026-12-26","maturityDate":"2030-12-26",
             "recordedDate":"2026-12-26","margin":1.50,"earlyRedemptionFee":2.00,"periods":[
             {"number":1,"startDate":"2026-12-26","endDate":"2027-12-26","annualRate":4.75},
@@ -176,6 +211,74 @@ class BondApiServiceTest {
             "valuation":{"date":"2026-12-26","accruedInterest":0.00,"currentValue":5000.00,"estimated":false,
             "ifRedeemedToday":{"available":false,"deduction":0.00,"grossProfit":5.00,"tax":0.95,"netProfit":4.05,
             "payout":4999.05}}}"""
+
+        const val PARTLY_REDEEMED_JSON = """{"id":3,"accountId":1,"type":"ROR","series":"ROR1027","quantity":60,
+            "purchasedQuantity":100,"purchasePrice":100.00,"nominalValue":6000.00,"purchaseDate":"2026-10-15",
+            "maturityDate":"2027-10-15","recordedDate":"2026-10-15","margin":0.00,"earlyRedemptionFee":0.50,
+            "periods":[
+            {"number":1,"startDate":"2026-10-15","endDate":"2026-11-15","annualRate":4.00,"paymentDate":"2026-11-16"},
+            {"number":2,"startDate":"2026-11-15","endDate":"2026-12-15","annualRate":null,"paymentDate":null}],
+            "valuation":{"date":"2026-12-26","accruedInterest":0.00,"currentValue":6000.00,"estimated":false,
+            "ifRedeemedToday":null}}"""
+        const val EARLY_JSON = """{"redemptionId":12,"id":7,"accountId":1,"type":"ROR","series":"ROR1027",
+            "quantity":40,"nominalValue":4000.00,"purchasedQuantity":100,"purchasePrice":100.00,
+            "purchaseDate":"2026-10-15","maturityDate":"2027-10-15","recordedDate":"2026-10-15","margin":0.00,
+            "earlyRedemptionFee":0.50,"periods":[{"number":1,"startDate":"2026-10-15","endDate":"2026-11-15",
+            "annualRate":4.00,"paymentDate":"2026-11-16"}],"redemptionDate":"2026-12-10","price":99.70,
+            "payout":3988.00,"netProfit":-12.00,"grossInterest":null,"tax":null}"""
+        const val AT_MATURITY_JSON = """{"redemptionId":11,"id":8,"accountId":2,"type":"OTS","series":"OTS1226",
+            "quantity":100,"nominalValue":10000.00,"purchasedQuantity":100,"purchasePrice":99.90,
+            "purchaseDate":"2026-09-10","maturityDate":"2026-12-10","recordedDate":"2026-09-10","margin":null,
+            "earlyRedemptionFee":null,"periods":[{"number":1,"startDate":"2026-09-10","endDate":"2026-12-10",
+            "annualRate":2.00,"paymentDate":null}],"redemptionDate":"2026-12-10","price":null,"payout":10048.60,
+            "netProfit":58.60,"grossInterest":60.00,"tax":11.40}"""
+
+        val earlyRedemption = ClosedBond(
+            redemptionId = 12,
+            id = 7,
+            accountId = 1,
+            type = "ROR",
+            series = "ROR1027",
+            quantity = 40,
+            nominalValue = BigDecimal("4000.00"),
+            purchasedQuantity = 100,
+            purchasePrice = BigDecimal("100.00"),
+            purchaseDate = "2026-10-15",
+            maturityDate = "2027-10-15",
+            recordedDate = "2026-10-15",
+            margin = BigDecimal("0.00"),
+            earlyRedemptionFee = BigDecimal("0.50"),
+            periods = listOf(BondPeriod(1, "2026-10-15", "2026-11-15", BigDecimal("4.00"), "2026-11-16")),
+            redemptionDate = "2026-12-10",
+            price = BigDecimal("99.70"),
+            payout = BigDecimal("3988.00"),
+            netProfit = BigDecimal("-12.00"),
+            grossInterest = null,
+            tax = null
+        )
+        val maturityRedemption = ClosedBond(
+            redemptionId = 11,
+            id = 8,
+            accountId = 2,
+            type = "OTS",
+            series = "OTS1226",
+            quantity = 100,
+            nominalValue = BigDecimal("10000.00"),
+            purchasedQuantity = 100,
+            purchasePrice = BigDecimal("99.90"),
+            purchaseDate = "2026-09-10",
+            maturityDate = "2026-12-10",
+            recordedDate = "2026-09-10",
+            margin = null,
+            earlyRedemptionFee = null,
+            periods = listOf(BondPeriod(1, "2026-09-10", "2026-12-10", BigDecimal("2.00"))),
+            redemptionDate = "2026-12-10",
+            price = null,
+            payout = BigDecimal("10048.60"),
+            netProfit = BigDecimal("58.60"),
+            grossInterest = BigDecimal("60.00"),
+            tax = BigDecimal("11.40")
+        )
 
         val tosBond = BondDetails(
             id = 1,

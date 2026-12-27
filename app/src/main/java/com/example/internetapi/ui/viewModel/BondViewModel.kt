@@ -4,7 +4,9 @@ import androidx.lifecycle.LiveData
 import com.example.internetapi.api.Resource
 import com.example.internetapi.functions.ViewModelDataFunction
 import com.example.internetapi.models.BondDetails
+import com.example.internetapi.models.ClosedBond
 import com.example.internetapi.models.CreateBondRequest
+import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import com.example.internetapi.repository.BondRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,5 +25,13 @@ class BondViewModel @Inject constructor(private val bondRepository: BondReposito
 
     fun updateRates(id: Long, request: UpdateBondRatesRequest): LiveData<Resource<BondDetails>> {
         return executeLiveDataSingle { bondRepository.updateRates(id, request) }
+    }
+
+    fun getClosedBonds(): LiveData<Resource<List<ClosedBond>>> {
+        return executeLiveDataList { bondRepository.getClosedBonds() }
+    }
+
+    fun redeemBond(id: Long, request: RedeemBondRequest): LiveData<Resource<ClosedBond>> {
+        return executeLiveDataSingle { bondRepository.redeemBond(id, request) }
     }
 }

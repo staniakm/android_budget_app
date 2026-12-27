@@ -187,4 +187,27 @@
     <string name="error_bond_rate_removed">Zapisanego oprocentowania nie można usunąć, można je tylko poprawić</string>
     <string name="error_bond_rate_below_margin">Oprocentowanie od drugiego okresu nie może być niższe niż marża</string>
     <string name="error_bond_rates_unchanged">Nie zmieniono żadnego oprocentowania</string>
+    <string name="bonds_tab_active">Aktywne</string>
+    <string name="bonds_tab_closed">Zakończone</string>
+    <string name="bonds_closed_empty">Brak zakończonych obligacji</string>
+    <string name="bond_redeem">Wcześniejszy wykup</string>
+    <string name="bond_redeem_title">Wykup %1$s</string>
+    <string name="bond_redeem_quantity">Liczba wykupywanych sztuk (z %1$d)</string>
+    <string name="bond_redeem_price">Kwota netto za sztukę (po opłacie i podatku)</string>
+    <string name="bond_redeem_date">Data wpływu pieniędzy</string>
+    <string name="bond_redeem_amount">Łącznie na konto</string>
+    <string name="bond_redeem_interest_hint">Odsetki wypłacone %1$s są dodawane osobno. Sprawdź, czy wpisana kwota ich nie zawiera.</string>
+    <string name="bond_redeem_check_closed">Przed ponowieniem trzeba wczytać listę zakończonych. Sprawdź, czy wykup nie został już zapisany.</string>
+    <string name="bond_reload">Wczytaj ponownie</string>
+    <string name="bond_purchased_quantity">Kupione sztuki</string>
+    <string name="bond_redeemed_on">Wpływ pieniędzy</string>
+    <string name="bond_redemption_price">Cena wykupu za sztukę</string>
+    <string name="success_bond_redeemed">Wykup zapisany. Na konto: %1$s</string>
+    <string name="error_bond_redeem">Nie udało się zapisać wykupu: %1$s</string>
+    <string name="error_bond_closed_load">Nie udało się wczytać zakończonych obligacji: %1$s</string>
+    <string name="error_bond_redeem_quantity">Liczba sztuk musi być liczbą całkowitą od 1 do liczby posiadanych</string>
+    <string name="error_bond_redeem_price">Kwota za sztukę musi być większa od 0 i mieć najwyżej 2 miejsca po przecinku</string>
+    <string name="error_bond_redeem_date_future">Data wpływu nie może być w przyszłości</string>
+    <string name="error_bond_redeem_date_recorded">Data wpływu nie może być wcześniejsza niż dzień dopisania obligacji</string>
+    <string name="error_bond_redeem_matured">Data wpływu musi być wcześniejsza niż data wykupu</string>
 </resources>

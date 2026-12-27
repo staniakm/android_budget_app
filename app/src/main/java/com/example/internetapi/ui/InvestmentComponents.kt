@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +102,17 @@ internal fun LabelValue(label: Int, value: String, bold: Boolean = false) {
     val weight = if (bold) FontWeight.Bold else FontWeight.Normal
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(text = stringResource(id = label), modifier = Modifier.weight(1f), fontWeight = weight)
-        Text(text = value, fontWeight = weight, textAlign = TextAlign.End)
+        // A long value may not squeeze the label out on narrow screens or with large fonts.
+        Text(
+            text = value,
+            modifier = Modifier.layout { measurable, constraints ->
+                val maxWidth = (constraints.maxWidth * 0.6f).toInt()
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
+            fontWeight = weight,
+            textAlign = TextAlign.End
+        )
     }
 }
 
