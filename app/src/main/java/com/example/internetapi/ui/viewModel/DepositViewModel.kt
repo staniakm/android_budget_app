@@ -24,8 +24,8 @@ class DepositViewModel @Inject constructor(private val depositRepository: Deposi
         return executeLiveDataList { depositRepository.getClosedDeposits() }
     }
 
-    fun createDeposit(request: CreateDepositRequest): LiveData<Resource<DepositDetails>> {
-        return executeLiveDataSingle { depositRepository.createDeposit(request) }
+    fun createDeposit(request: CreateDepositRequest, requestKey: String): LiveData<Resource<DepositDetails>> {
+        return executeLiveDataSingle { depositRepository.createDeposit(request, requestKey) }
     }
 
     fun updateAutoRenew(id: Long, autoRenew: Boolean): LiveData<Resource<DepositDetails>> {

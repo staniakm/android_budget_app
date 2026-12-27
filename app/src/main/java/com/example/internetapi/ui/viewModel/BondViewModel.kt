@@ -19,8 +19,8 @@ class BondViewModel @Inject constructor(private val bondRepository: BondReposito
         return executeLiveDataList { bondRepository.getBonds() }
     }
 
-    fun createBond(request: CreateBondRequest): LiveData<Resource<BondDetails>> {
-        return executeLiveDataSingle { bondRepository.createBond(request) }
+    fun createBond(request: CreateBondRequest, requestKey: String): LiveData<Resource<BondDetails>> {
+        return executeLiveDataSingle { bondRepository.createBond(request, requestKey) }
     }
 
     fun updateRates(id: Long, request: UpdateBondRatesRequest): LiveData<Resource<BondDetails>> {
@@ -31,8 +31,8 @@ class BondViewModel @Inject constructor(private val bondRepository: BondReposito
         return executeLiveDataList { bondRepository.getClosedBonds() }
     }
 
-    fun redeemBond(id: Long, request: RedeemBondRequest): LiveData<Resource<ClosedBond>> {
-        return executeLiveDataSingle { bondRepository.redeemBond(id, request) }
+    fun redeemBond(id: Long, request: RedeemBondRequest, requestKey: String): LiveData<Resource<ClosedBond>> {
+        return executeLiveDataSingle { bondRepository.redeemBond(id, request, requestKey) }
     }
 
     fun deleteBond(id: Long): LiveData<Resource<Unit>> {

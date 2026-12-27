@@ -34,6 +34,8 @@ import java.math.BigDecimal
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+private const val KEY = "bond-request-key-0001"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class BondViewModelTest {
 
@@ -77,12 +79,30 @@ class BondViewModelTest {
 
     @Test
     fun createBond_emitsLoadingThenCreatedBond() {
-        val result = viewModel.createBond(request)
+        val result = viewModel.createBond(request, KEY)
 
         result.awaitUntilStatus(Status.LOADING)
         helper.release.complete(Unit)
         assertEquals(bond, result.awaitUntilStatus(Status.SUCCESS).data)
         assertEquals(listOf(request), helper.created)
+    }
+
+    @Test
+    fun createBond_passesRequestKey() {
+        helper.release.complete(Unit)
+
+        viewModel.createBond(request, KEY).awaitUntilStatus(Status.SUCCESS)
+
+        assertEquals(listOf(KEY), helper.createdKeys)
+    }
+
+    @Test
+    fun redeemBond_passesRequestKey() {
+        helper.release.complete(Unit)
+
+        viewModel.redeemBond(7, RedeemBondRequest(2, BigDecimal("100.81")), KEY).awaitUntilStatus(Status.SUCCESS)
+
+        assertEquals(listOf(KEY), helper.redeemedKeys)
     }
 
     @Test
@@ -96,7 +116,7 @@ class BondViewModelTest {
     fun createBond_emitsApiMessageOnError() {
         helper.failWith("Bond has already matured")
 
-        assertEquals("Bond has already matured", viewModel.createBond(request).awaitUntilStatus(Status.ERROR).message)
+        assertEquals("Bond has already matured", viewModel.createBond(request, KEY).awaitUntilStatus(Status.ERROR).message)
     }
 
     @Test
@@ -138,7 +158,7 @@ class BondViewModelTest {
     @Test
     fun redeemBond_emitsLoadingThenClosedBond() {
         val redeemRequest = RedeemBondRequest(2, BigDecimal("100.81"), "2026-12-20")
-        val result = viewModel.redeemBond(7, redeemRequest)
+        val result = viewModel.redeemBond(7, redeemRequest, KEY)
 
         result.awaitUntilStatus(Status.LOADING)
         helper.release.complete(Unit)
@@ -152,7 +172,7 @@ class BondViewModelTest {
 
         assertEquals(
             "Not enough bonds",
-            viewModel.redeemBond(7, RedeemBondRequest(2, BigDecimal("100.81"))).awaitUntilStatus(Status.ERROR).message
+            viewModel.redeemBond(7, RedeemBondRequest(2, BigDecimal("100.81")), KEY).awaitUntilStatus(Status.ERROR).message
         )
     }
 
@@ -239,6 +259,8 @@ private class FakeBondApiHelper : BondApiHelper {
     /** Holds responses back until completed, so LOADING can be observed. */
     val release = CompletableDeferred<Unit>()
     val created = mutableListOf<CreateBondRequest>()
+    val createdKeys = mutableListOf<String>()
+    val redeemedKeys = mutableListOf<String>()
     val updated = mutableListOf<Pair<Long, UpdateBondRatesRequest>>()
     val redeemed = mutableListOf<Pair<Long, RedeemBondRequest>>()
     val deleted = mutableListOf<Long>()
@@ -251,8 +273,9 @@ private class FakeBondApiHelper : BondApiHelper {
 
     override suspend fun getBonds(): Response<List<BondDetails>> = respond(listOf(bond))
 
-    override suspend fun createBond(request: CreateBondRequest): Response<BondDetails> {
+    override suspend fun createBond(request: CreateBondRequest, requestKey: String): Response<BondDetails> {
         created += request
+        createdKeys += requestKey
         return respond(bond)
     }
 
@@ -268,8 +291,13 @@ private class FakeBondApiHelper : BondApiHelper {
 
     override suspend fun getClosedBonds(): Response<List<ClosedBond>> = respond(listOf(closedBond))
 
-    override suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond> {
+    override suspend fun redeemBond(
+        id: Long,
+        request: RedeemBondRequest,
+        requestKey: String
+    ): Response<ClosedBond> {
         redeemed += id to request
+        redeemedKeys += requestKey
         return respond(closedBond)
     }
 

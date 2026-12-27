@@ -100,11 +100,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import retrofit2.Response
 import java.math.BigDecimal
+import java.net.SocketTimeoutException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Collections
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Runs the screen on fake API helpers, so no server is contacted. */
@@ -2135,6 +2138,288 @@ class BondScreenTest {
         assertDeleteDialogClosesAfterReload { listOf(settledBond(1, "OTS0101")) }
     }
 
+    // Request keys
+
+    @Test
+    fun purchase_sendsOneKeyOnEveryRetryOfTheOpenForm() {
+        openForm()
+        fillForm()
+
+        bonds.createFailure = bondError("Try later")
+        save()
+        waitFor(inForm(context.getString(R.string.error_bond_create, "Try later")))
+
+        bonds.createFailure = null
+        bonds.createException = SocketTimeoutException("timeout")
+        save()
+        waitFor(inForm(context.getString(R.string.error_bond_create, "timeout")))
+
+        bonds.createException = null
+        bonds.createFailure = bondError(KEY_USED)
+        bonds.failureStatus = 409
+        val bondLoads = bonds.loads
+        val accountLoads = accounts.loads
+        save()
+        waitFor(inForm(context.getString(R.string.error_bond_create, KEY_USED)))
+        composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads && accounts.loads > accountLoads }
+
+        // Neither the conflict nor corrected values replace the key.
+        bonds.createFailure = null
+        type(R.string.bond_quantity, "4")
+        closeSoftKeyboard()
+        save()
+        waitFor(hasText(text(R.string.success_bond_created)))
+
+        assertEquals(listOf(3, 3, 3, 4), bonds.createCalls.map { it.quantity })
+        assertSameUuid(4, bonds.createKeys)
+    }
+
+    @Test
+    fun purchase_keepsKeyWhenRecreatedWhileTheRequestIsPending() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        showForm()
+        fillForm()
+        val gate = CompletableDeferred<Unit>().also { bonds.createGate = it }
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 1 }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        waitFor(hasTestTag(BondTestTags.Form))
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 2 }
+        gate.complete(Unit)
+        waitFor(hasText(text(R.string.success_bond_created)))
+        assertSameUuid(2, bonds.createKeys)
+    }
+
+    @Test
+    fun purchase_keepsKeyWhenListsLoadSlowlyAfterRecreation() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        showForm()
+        fillForm()
+        val createGate = CompletableDeferred<Unit>().also { bonds.createGate = it }
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 1 }
+
+        restoreWithSlowLists(restorationTester)
+
+        waitFor(hasTestTag(BondTestTags.Form))
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 2 }
+        createGate.complete(Unit)
+        waitFor(hasText(text(R.string.success_bond_created)))
+        assertSameUuid(2, bonds.createKeys)
+    }
+
+    @Test
+    fun purchase_usesNewKeyAfterCancelBackAndSuccess() {
+        openForm()
+        bonds.createFailure = bondError("Try later")
+        fillAndFail()
+        composeRule.onNode(inForm(text(R.string.cancel))).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag(BondTestTags.Form).assertDoesNotExist()
+
+        reopenForm()
+        fillAndFail()
+        pressBack()
+        composeRule.onNodeWithTag(BondTestTags.Form).assertDoesNotExist()
+
+        reopenForm()
+        bonds.createFailure = null
+        fillForm()
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 3 }
+        waitFor(hasText(CREATED_SERIES))
+
+        reopenForm()
+        fillForm()
+        save()
+        composeRule.waitUntil(TIMEOUT) { bonds.createKeys.size == 4 }
+
+        assertDifferent(bonds.createKeys.toList())
+    }
+
+    @Test
+    fun redemption_sendsOneKeyOnEveryRetryOfTheOpenForm() {
+        openRedeem(oldBond(quantity = 5))
+        fillRedeem("2", "100,81")
+
+        bonds.redeemFailure = bondError("Try later")
+        failRedeem("Try later")
+
+        bonds.redeemFailure = null
+        bonds.redeemException = SocketTimeoutException("timeout")
+        failRedeem("timeout")
+
+        bonds.redeemException = null
+        bonds.redeemFailure = bondError(KEY_USED)
+        bonds.failureStatus = 409
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+        val accountLoads = accounts.loads
+        failRedeem(KEY_USED)
+        composeRule.waitUntil(TIMEOUT) {
+            bonds.loads > bondLoads && bonds.closedLoads > closedLoads && accounts.loads > accountLoads
+        }
+
+        // Neither the conflict nor corrected values replace the key.
+        bonds.redeemFailure = null
+        fillRedeem("1", "100")
+        confirmRedeem()
+        waitFor(hasText(context.getString(R.string.success_bond_redeemed, money("100"))))
+
+        assertEquals(listOf(2, 2, 2, 1), bonds.redeemCalls.map { it.second.quantity })
+        assertSameUuid(4, bonds.redeemKeys)
+    }
+
+    @Test
+    fun redemption_keepsKeyWhenRecreatedWhileTheRequestIsPending() {
+        bonds.items = listOf(oldBond(quantity = 5))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        waitFor(hasText("OTS0101"))
+        showRedeem("OTS0101")
+        fillRedeem("2", "100")
+        val gate = CompletableDeferred<Unit>().also { bonds.redeemGate = it }
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemKeys.size == 1 }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        waitFor(hasTestTag(BondTestTags.RedeemForm))
+        waitForSavingUnblocked()
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemKeys.size == 2 }
+        gate.complete(Unit)
+        waitFor(hasText(context.getString(R.string.success_bond_redeemed, money("200"))))
+        assertSameUuid(2, bonds.redeemKeys)
+    }
+
+    /** The form cannot be shown before its bond is loaded again, and it may be recreated once more meanwhile. */
+    @Test
+    fun redemption_keepsKeyWhenListsLoadSlowlyAfterRecreation() {
+        bonds.items = listOf(oldBond(quantity = 5))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        waitFor(hasText("OTS0101"))
+        showRedeem("OTS0101")
+        fillRedeem("2", "100")
+        val redeemGate = CompletableDeferred<Unit>().also { bonds.redeemGate = it }
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemKeys.size == 1 }
+
+        restoreWithSlowLists(restorationTester, restores = 2)
+
+        waitFor(hasTestTag(BondTestTags.RedeemForm))
+        waitForSavingUnblocked()
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemKeys.size == 2 }
+        redeemGate.complete(Unit)
+        waitFor(hasText(context.getString(R.string.success_bond_redeemed, money("200"))))
+        assertSameUuid(2, bonds.redeemKeys)
+    }
+
+    @Test
+    fun redemption_usesNewKeyAfterCancelBackAndSuccess() {
+        openRedeem(oldBond(quantity = 5))
+        bonds.redeemFailure = bondError("Try later")
+        fillRedeem("1", "100")
+        failRedeem("Try later")
+        cancelRedeem()
+
+        showRedeem("OTS0101")
+        fillRedeem("1", "100")
+        failRedeem("Try later")
+        pressBack()
+        composeRule.onNodeWithTag(BondTestTags.RedeemForm).assertDoesNotExist()
+
+        bonds.redeemFailure = null
+        showRedeem("OTS0101")
+        fillRedeem("1", "100")
+        confirmRedeem()
+        waitFor(hasText(context.getString(R.string.bond_summary, 4, money("400.00"))))
+
+        showRedeem("OTS0101")
+        fillRedeem("1", "100")
+        composeRule.onNodeWithTag(BondTestTags.RedeemConfirm).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemKeys.size == 4 }
+
+        assertDifferent(bonds.redeemKeys.toList())
+    }
+
+    @Test
+    fun purchaseAndRedemptionForms_useDifferentKeys() {
+        bonds.items = listOf(bondOf(1, "OTS0101"), bondOf(2, "OTS0202"))
+        openList("OTS0101")
+        bonds.createFailure = bondError("Try later")
+        reopenForm()
+        fillAndFail()
+        pressBack()
+
+        bonds.redeemFailure = bondError("Try later")
+        listOf("OTS0101", "OTS0202").forEach {
+            showRedeem(it)
+            fillRedeem("1", "100")
+            failRedeem("Try later")
+            cancelRedeem()
+        }
+
+        assertDifferent(bonds.createKeys.toList() + bonds.redeemKeys.toList())
+        assertEquals(3, bonds.createKeys.size + bonds.redeemKeys.size)
+    }
+
+    /** A snackbar may cover the add button, so it is not tapped. */
+    private fun reopenForm() {
+        composeRule.onNodeWithContentDescription(text(R.string.bond_add))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(hasTestTag(BondTestTags.Form))
+    }
+
+    private fun fillAndFail() {
+        fillForm()
+        save()
+        waitFor(inForm(context.getString(R.string.error_bond_create, "Try later")))
+        composeRule.waitForIdle()
+    }
+
+    /** Confirms the redeem form and waits until it can be sent again. */
+    private fun failRedeem(message: String) {
+        confirmRedeem()
+        waitFor(inRedeemForm(context.getString(R.string.error_bond_redeem, message)))
+        waitForSavingUnblocked()
+    }
+
+    /** Recreates the screen and holds the bonds and accounts until the recreation is over. */
+    private fun restoreWithSlowLists(restorationTester: StateRestorationTester, restores: Int = 1) {
+        val bondGate = CompletableDeferred<Unit>().also { bonds.loadGate = it }
+        val accountGate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        repeat(restores) {
+            val bondLoads = bonds.loads
+            val accountLoads = accounts.loads
+            restorationTester.emulateSavedInstanceStateRestore()
+            composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads && accounts.loads > accountLoads }
+            composeRule.waitForIdle()
+        }
+        bondGate.complete(Unit)
+        accountGate.complete(Unit)
+        composeRule.waitForIdle()
+    }
+
+    private fun assertSameUuid(count: Int, keys: List<String>) {
+        assertEquals("$keys", count, keys.size)
+        assertEquals("$keys", 1, keys.distinct().size)
+        assertEquals(keys.first(), UUID.fromString(keys.first()).toString())
+    }
+
+    private fun assertDifferent(keys: List<String>) {
+        assertEquals("$keys", keys.size, keys.distinct().size)
+        keys.forEach { assertEquals(it, UUID.fromString(it).toString()) }
+    }
+
     private fun assertDeleteDialogClosesAfterReload(reloaded: (BondDetails) -> List<BondDetails>) {
         val bond = bondOf(1, "OTS0101")
         bonds.items = listOf(bond)
@@ -2578,6 +2863,7 @@ class BondScreenTest {
 
     private companion object {
         const val TIMEOUT = 5_000L
+        const val KEY_USED = "Idempotency-Key was already used for a different request"
     }
 }
 
@@ -2790,7 +3076,8 @@ private fun paidBond(paymentDate: LocalDate, recordedDate: LocalDate = LocalDate
 
 private fun bondError(message: String) = """{"code":"BAD_REQUEST","message":"$message"}"""
 
-private fun <T> failedResponse(body: String): Response<T> = Response.error(400, ResponseBody.create(null, body))
+private fun <T> failedResponse(body: String, status: Int = 400): Response<T> =
+    Response.error(status, ResponseBody.create(null, body))
 
 private class TestLifecycleOwner : LifecycleOwner {
     val registry = LifecycleRegistry(this)
@@ -2800,6 +3087,19 @@ private class TestLifecycleOwner : LifecycleOwner {
 
 private class FakeBonds : BondApiHelper {
     val createCalls = CopyOnWriteArrayList<CreateBondRequest>()
+    val createKeys = CopyOnWriteArrayList<String>()
+    val redeemKeys = CopyOnWriteArrayList<String>()
+
+    /** Thrown instead of an answer, like a timeout. */
+    @Volatile var createException: Exception? = null
+    @Volatile var redeemException: Exception? = null
+
+    /** Status of createFailure and redeemFailure. */
+    @Volatile var failureStatus = 400
+
+    /** As the server does, a repeated key returns the saved object and saves nothing. */
+    private val createdByKey = ConcurrentHashMap<String, BondDetails>()
+    private val redeemedByKey = ConcurrentHashMap<String, ClosedBond>()
     val updateCalls = CopyOnWriteArrayList<Pair<Long, UpdateBondRatesRequest>>()
 
     @Volatile var items = emptyList<BondDetails>()
@@ -2848,10 +3148,17 @@ private class FakeBonds : BondApiHelper {
         return closedFailure?.let { failedResponse(it) } ?: Response.success(closedItems)
     }
 
-    override suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond> {
+    override suspend fun redeemBond(
+        id: Long,
+        request: RedeemBondRequest,
+        requestKey: String
+    ): Response<ClosedBond> {
+        redeemKeys += requestKey
         redeemCalls += id to request
         redeemGate?.await()
-        redeemFailure?.let { return failedResponse(it) }
+        redeemException?.let { throw it }
+        redeemFailure?.let { return failedResponse(it, failureStatus) }
+        redeemedByKey[requestKey]?.let { return Response.success(it) }
         val bond = items.first { it.id == id }
         val payout = request.price.multiply(BigDecimal(request.quantity))
         val closed = closedOf(100, bond.series, quantity = request.quantity, price = request.price.toPlainString())
@@ -2865,6 +3172,7 @@ private class FakeBonds : BondApiHelper {
             }
         }
         closedItems = listOf(closed) + closedItems
+        redeemedByKey[requestKey] = closed
         return Response.success(closed)
     }
 
@@ -2874,12 +3182,17 @@ private class FakeBonds : BondApiHelper {
         return loadFailure?.let { failedResponse(it) } ?: Response.success(items)
     }
 
-    override suspend fun createBond(request: CreateBondRequest): Response<BondDetails> {
+    override suspend fun createBond(request: CreateBondRequest, requestKey: String): Response<BondDetails> {
+        createKeys += requestKey
         createCalls += request
         createGate?.await()
-        createFailure?.let { return failedResponse(it) }
+        createException?.let { throw it }
+        createFailure?.let { return failedResponse(it, failureStatus) }
+        createdByKey[requestKey]?.let { return Response.success(it) }
         val bond = bondOf(50, CREATED_SERIES, accountId = request.accountId, quantity = request.quantity)
-        items = items + bond
+        // Another key after an earlier success must not duplicate the id, which is the key of the list.
+        items = items.filterNot { it.id == bond.id } + bond
+        createdByKey[requestKey] = bond
         return Response.success(bond)
     }
 
@@ -2914,9 +3227,13 @@ private class FakeBondAccounts : AccountApiHelper {
     @Volatile var failure: String? = null
     @Volatile var mainName = "Main"
 
+    /** Holds the loads until completed. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
     /** Not in name order, because the form has to sort them. */
     override suspend fun getAccounts(): Response<List<Account>> {
         loads += 1
+        gate?.await()
         failure?.let { return failedResponse(it) }
         return Response.success(
             listOf(

@@ -81,7 +81,8 @@ class DepositApiServiceTest {
                 autoRenew = true,
                 earlyCloseInterestPercent = BigDecimal("50"),
                 deductFromAccount = false
-            )
+            ),
+            KEY
         )
 
         assertRequest("POST", "/api/deposits")
@@ -101,7 +102,8 @@ class DepositApiServiceTest {
                 annualRate = BigDecimal("5.25"),
                 endDate = "2027-03-01",
                 startDate = "2026-12-01"
-            )
+            ),
+            KEY
         )
 
         assertBody(
@@ -147,6 +149,33 @@ class DepositApiServiceTest {
         assertEquals(6L, deposit.renewedDepositId)
     }
 
+    @Test
+    fun createDeposit_sendsRequestKeyHeader() = runBlocking {
+        helper(DEPOSIT_JSON).createDeposit(keyRequest, KEY)
+
+        assertRequest("POST", "/api/deposits")
+        assertEquals(listOf(KEY), sentRequest.headers("Idempotency-Key"))
+        assertBody(
+            """{"name":"Lokata","accountId":2,"amount":10000.00,"annualRate":5.25,"endDate":"2027-03-01"}"""
+        )
+    }
+
+    @Test
+    fun createDeposit_leavesOutHeaderWithoutKey() = runBlocking {
+        service(DEPOSIT_JSON).createDeposit(keyRequest, null)
+
+        assertRequest("POST", "/api/deposits")
+        assertNull(sentRequest.header("Idempotency-Key"))
+    }
+
+    private val keyRequest = CreateDepositRequest(
+        name = "Lokata",
+        accountId = 2,
+        amount = BigDecimal("10000.00"),
+        annualRate = BigDecimal("5.25"),
+        endDate = "2027-03-01"
+    )
+
     private fun assertRequest(method: String, path: String) {
         assertEquals(method, sentRequest.method)
         assertEquals(path, sentRequest.url.encodedPath)
@@ -157,7 +186,9 @@ class DepositApiServiceTest {
         assertEquals(JsonParser().parse(expectedJson), JsonParser().parse(buffer.readUtf8()))
     }
 
-    private fun helper(responseJson: String): DepositApiHelper {
+    private fun helper(responseJson: String): DepositApiHelper = DepositApiHelperImpl(service(responseJson))
+
+    private fun service(responseJson: String): DepositApiService {
         val client = OkHttpClient.Builder().addInterceptor(object : Interceptor {
             override fun intercept(chain: Interceptor.Chain): Response {
                 sentRequest = chain.request()
@@ -170,16 +201,16 @@ class DepositApiServiceTest {
                     .build()
             }
         }).build()
-        val service = Retrofit.Builder()
+        return Retrofit.Builder()
             .baseUrl("http://localhost/api/")
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(DepositApiService::class.java)
-        return DepositApiHelperImpl(service)
     }
 
     private companion object {
+        const val KEY = "deposit-request-key-0001"
         const val DEPOSIT_JSON = """{"id":5,"name":"Lokata","accountId":2,"amount":10000.00,"annualRate":5.2500,
             "startDate":"2026-12-01","endDate":"2027-03-01","autoRenew":true,"earlyCloseInterestPercent":50.00,
             "atMaturity":{"grossInterest":129.45,"tax":24.60,"netInterest":104.85,"payout":10104.85},

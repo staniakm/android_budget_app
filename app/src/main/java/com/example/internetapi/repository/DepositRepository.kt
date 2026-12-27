@@ -11,7 +11,8 @@ class DepositRepository @Inject constructor(
 ) {
     suspend fun getDeposits() = apiHelper.getDeposits()
     suspend fun getClosedDeposits() = apiHelper.getClosedDeposits()
-    suspend fun createDeposit(request: CreateDepositRequest) = apiHelper.createDeposit(request)
+    suspend fun createDeposit(request: CreateDepositRequest, requestKey: String) =
+        apiHelper.createDeposit(request, requestKey)
     suspend fun updateDeposit(id: Long, request: UpdateDepositRequest) = apiHelper.updateDeposit(id, request)
     suspend fun closeDeposit(id: Long, request: CloseDepositRequest) = apiHelper.closeDeposit(id, request)
 }

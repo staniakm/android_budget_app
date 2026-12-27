@@ -2,6 +2,7 @@ package com.example.internetapi.ui
 
 import android.content.Context
 import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,10 +27,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,7 +70,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import retrofit2.Response
 import java.math.BigDecimal
+import java.net.SocketTimeoutException
 import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Runs the screen on fake API helpers, so no server is contacted. */
@@ -525,6 +533,206 @@ class DepositScreenLoadTest {
     }
 }
 
+/** The key which lets the server save a repeated request of one open form only once. */
+@RunWith(AndroidJUnit4::class)
+class DepositScreenRequestKeyTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val deposits = FakeDeposits()
+    private val accounts = FakeAccounts()
+
+    @Test
+    fun create_sendsOneKeyOnEveryRetryOfTheOpenForm() {
+        openScreen()
+        openFilledForm()
+
+        deposits.failure = errorBody("Try later")
+        save()
+        waitForText(context.getString(R.string.error_deposit_create, "Try later"))
+
+        deposits.failure = null
+        deposits.createException = SocketTimeoutException("timeout")
+        save()
+        waitForText(context.getString(R.string.error_deposit_create, "timeout"))
+
+        deposits.createException = null
+        deposits.failure = errorBody(KEY_USED)
+        deposits.createFailureStatus = 409
+        val depositLoads = deposits.loads
+        val accountLoads = accounts.loads
+        save()
+        waitForText(context.getString(R.string.error_deposit_create, KEY_USED))
+        composeRule.waitUntil(TIMEOUT) { deposits.loads > depositLoads && accounts.loads > accountLoads }
+
+        // Neither the conflict nor corrected values replace the key.
+        deposits.failure = null
+        composeRule.onNodeWithText(text(R.string.deposit_amount)).performScrollTo().performTextReplacement("900")
+        closeSoftKeyboard()
+        save()
+        waitForText(text(R.string.success_deposit_created))
+
+        assertEquals(
+            listOf("1000.50", "1000.50", "1000.50", "900").map { BigDecimal(it) },
+            deposits.createCalls.map { it.amount }
+        )
+        assertSameUuid(4)
+    }
+
+    @Test
+    fun create_keepsKeyWhenRecreatedWhileTheRequestIsPending() {
+        val restorationTester = openRestorableScreen()
+        openFilledForm()
+        val gate = CompletableDeferred<Unit>().also { deposits.gate = it }
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 1 }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        waitForForm()
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 2 }
+        gate.complete(Unit)
+        waitForText(text(R.string.success_deposit_created))
+        assertSameUuid(2)
+    }
+
+    @Test
+    fun create_keepsKeyWhenListsLoadSlowlyAfterRecreation() {
+        val restorationTester = openRestorableScreen()
+        openFilledForm()
+        val createGate = CompletableDeferred<Unit>().also { deposits.gate = it }
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 1 }
+        val depositGate = CompletableDeferred<Unit>().also { deposits.loadGate = it }
+        val accountGate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        val depositLoads = deposits.loads
+        val accountLoads = accounts.loads
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitUntil(TIMEOUT) { deposits.loads > depositLoads && accounts.loads > accountLoads }
+        composeRule.waitForIdle()
+        depositGate.complete(Unit)
+        accountGate.complete(Unit)
+
+        waitForForm()
+        composeRule.waitForIdle()
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 2 }
+        createGate.complete(Unit)
+        waitForText(text(R.string.success_deposit_created))
+        assertSameUuid(2)
+    }
+
+    @Test
+    fun create_usesNewKeyAfterCancelBackAndSuccess() {
+        openScreen()
+        deposits.failure = errorBody("Try later")
+        openFilledForm()
+        saveAndFail()
+        composeRule.onNodeWithText(text(R.string.cancel)).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag(DepositTestTags.Form).assertDoesNotExist()
+
+        openFilledForm()
+        saveAndFail()
+        pressBack()
+        composeRule.onNodeWithTag(DepositTestTags.Form).assertDoesNotExist()
+
+        deposits.failure = null
+        openFilledForm()
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 3 }
+        waitForText("Nowa")
+
+        openFilledForm()
+        save()
+        composeRule.waitUntil(TIMEOUT) { deposits.createKeys.size == 4 }
+
+        val keys = deposits.createKeys.toList()
+        assertEquals("$keys", 4, keys.distinct().size)
+        keys.forEach { assertEquals(it, UUID.fromString(it).toString()) }
+    }
+
+    private fun screen(): @Composable () -> Unit {
+        val depositViewModel = DepositViewModel(DepositRepository(deposits))
+        val accountViewModel = AccountViewModel(AccountRepository(accounts))
+        return { MaterialTheme { DepositScreen(depositViewModel, accountViewModel) } }
+    }
+
+    private fun openScreen() {
+        composeRule.setContent(screen())
+        waitForText("Lokata A")
+    }
+
+    private fun openRestorableScreen(): StateRestorationTester {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screen())
+        waitForText("Lokata A")
+        return restorationTester
+    }
+
+    /** A snackbar may cover the buttons, so they are not tapped. */
+    private fun openFilledForm() {
+        composeRule.onNodeWithContentDescription(text(R.string.deposit_add))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitForForm()
+        type(R.string.deposit_name, "Nowa")
+        type(R.string.deposit_amount, "1000,50")
+        type(R.string.deposit_rate, "5,25")
+        closeSoftKeyboard()
+        composeRule.onAllNodesWithText(text(R.string.deposit_choose))[0].performScrollTo().performClick()
+        composeRule.onNodeWithText("Main (", substring = true).performClick()
+        composeRule.onNodeWithText(text(R.string.deposit_choose)).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        onView(withId(android.R.id.button1)).perform(click())
+    }
+
+    private fun type(label: Int, value: String) {
+        composeRule.onNodeWithText(text(label)).performScrollTo().performTextInput(value)
+    }
+
+    private fun save() {
+        composeRule.onNodeWithText(text(R.string.save)).performScrollTo()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun saveAndFail() {
+        save()
+        waitForText(context.getString(R.string.error_deposit_create, "Try later"))
+        composeRule.waitForIdle()
+    }
+
+    private fun assertSameUuid(count: Int) {
+        val keys = deposits.createKeys.toList()
+        assertEquals("$keys", count, keys.size)
+        assertEquals("$keys", 1, keys.distinct().size)
+        assertEquals(keys.first(), UUID.fromString(keys.first()).toString())
+    }
+
+    private fun waitForForm() {
+        composeRule.waitUntil(TIMEOUT) {
+            composeRule.onAllNodes(hasTestTag(DepositTestTags.Form)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForText(value: String) {
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun errorBody(message: String) = """{"code":"BAD_REQUEST","message":"$message"}"""
+
+    private fun text(id: Int) = context.getString(id)
+
+    private companion object {
+        const val TIMEOUT = 5_000L
+        const val KEY_USED = "Idempotency-Key was already used for a different request"
+    }
+}
+
 private fun depositOf(id: Long, name: String) = DepositDetails(
     id = id,
     name = name,
@@ -559,6 +767,18 @@ private val closedDeposit = ClosedDeposit(
 
 private class FakeDeposits : DepositApiHelper {
     val createCalls = CopyOnWriteArrayList<CreateDepositRequest>()
+    val createKeys = CopyOnWriteArrayList<String>()
+    @Volatile var loads = 0
+
+    /** Holds the loads of active deposits until completed. */
+    @Volatile var loadGate: CompletableDeferred<Unit>? = null
+
+    /** Thrown by create instead of an answer, like a timeout. */
+    @Volatile var createException: Exception? = null
+    @Volatile var createFailureStatus = 400
+
+    /** As the server does, a repeated key returns the saved deposit and saves nothing. */
+    private val createdByKey = ConcurrentHashMap<String, DepositDetails>()
     val closeCalls = CopyOnWriteArrayList<Pair<Long, CloseDepositRequest>>()
 
     @Volatile var active = listOf(depositOf(1, "Lokata A"))
@@ -575,19 +795,27 @@ private class FakeDeposits : DepositApiHelper {
     @Volatile var updated: Pair<Long, UpdateDepositRequest>? = null
     @Volatile var closedRequest: Pair<Long, CloseDepositRequest>? = null
 
-    override suspend fun getDeposits(): Response<List<DepositDetails>> =
-        activeLoadFailure?.let { failed(it) } ?: Response.success(active)
+    override suspend fun getDeposits(): Response<List<DepositDetails>> {
+        loads += 1
+        loadGate?.await()
+        return activeLoadFailure?.let { failed(it) } ?: Response.success(active)
+    }
 
     override suspend fun getClosedDeposits(): Response<List<ClosedDeposit>> =
         closedLoadFailure?.let { failed(it) } ?: Response.success(closed)
 
-    override suspend fun createDeposit(request: CreateDepositRequest): Response<DepositDetails> {
+    override suspend fun createDeposit(request: CreateDepositRequest, requestKey: String): Response<DepositDetails> {
+        createKeys += requestKey
         createCalls += request
         gate?.await()
-        failure?.let { return failed(it) }
+        createException?.let { throw it }
+        failure?.let { return failed(it, createFailureStatus) }
+        createdByKey[requestKey]?.let { return Response.success(it) }
         created = request
         val deposit = depositOf(3, request.name)
-        active = active + deposit
+        // Another key after an earlier success must not duplicate the id, which is the key of the list.
+        active = active.filterNot { it.id == deposit.id } + deposit
+        createdByKey[requestKey] = deposit
         // The new deposit comes first, so it is visible without scrolling.
         active = active.sortedByDescending { it.id }
         return Response.success(deposit)
@@ -609,14 +837,19 @@ private class FakeDeposits : DepositApiHelper {
     }
 }
 
-private fun <T> failed(body: String): Response<T> = Response.error(400, ResponseBody.create(null, body))
+private fun <T> failed(body: String, status: Int = 400): Response<T> =
+    Response.error(status, ResponseBody.create(null, body))
 
 private class FakeAccounts : AccountApiHelper {
     @Volatile var loads = 0
     @Volatile var failure: String? = null
 
+    /** Holds the loads until completed. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
     override suspend fun getAccounts(): Response<List<Account>> {
         loads += 1
+        gate?.await()
         failure?.let { return failed(it) }
         return Response.success(
             listOf(

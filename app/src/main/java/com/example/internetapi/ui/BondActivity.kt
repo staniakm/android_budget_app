@@ -70,6 +70,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.UUID
 
 private const val DEFAULT_PURCHASE_PRICE = "100,00"
 
@@ -183,6 +184,9 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     var showForm by rememberSaveable { mutableStateOf(false) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
+    // A request key is set when a form is opened, so the server saves repeated requests of one form only once.
+    // Kept here, because a form is not composed until its data is loaded.
+    var formKey by rememberSaveable { mutableStateOf("") }
     var createLiveData by remember { mutableStateOf<LiveData<Resource<BondDetails>>?>(null) }
     val createResource = observeResource(createLiveData)
 
@@ -207,6 +211,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
 
     var redeemBondId by rememberSaveable { mutableStateOf<Long?>(null) }
     var redeemError by rememberSaveable { mutableStateOf<String?>(null) }
+    var redeemKey by rememberSaveable { mutableStateOf("") }
     var redeemLiveData by remember { mutableStateOf<LiveData<Resource<ClosedBond>>?>(null) }
     val redeemResource = observeResource(redeemLiveData)
 
@@ -363,6 +368,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 FloatingActionButton(
                     onClick = {
                         formError = null
+                        formKey = UUID.randomUUID().toString()
                         showForm = true
                     },
                     modifier = Modifier.semantics { contentDescription = addLabel }
@@ -388,7 +394,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                     onSubmit = { request ->
                         if (!hasPendingMutation()) {
                             formError = null
-                            createLiveData = bondViewModel.createBond(request)
+                            createLiveData = bondViewModel.createBond(request, formKey)
                         }
                     }
                 )
@@ -423,7 +429,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                     onSubmit = { request ->
                         if (!hasPendingMutation() && redeemBlockedFrom == null) {
                             redeemError = null
-                            redeemLiveData = bondViewModel.redeemBond(redeemBond.id, request)
+                            redeemLiveData = bondViewModel.redeemBond(redeemBond.id, request, redeemKey)
                         }
                     }
                 )
@@ -458,6 +464,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                                 onEditRates = { openRates(it.id) },
                                 onRedeem = {
                                     redeemError = null
+                                    redeemKey = UUID.randomUUID().toString()
                                     redeemBondId = it.id
                                 },
                                 onDelete = { deleteBondId = it.id }

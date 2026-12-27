@@ -64,6 +64,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.UUID
 
 @AndroidEntryPoint
 class DepositActivity : AppCompatActivity() {
@@ -149,6 +150,9 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
     var showForm by rememberSaveable { mutableStateOf(false) }
     var closingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
+    // Set when the form is opened, so the server saves repeated requests of one form only once.
+    // Kept here and not in the form, so it lives as long as showForm does.
+    var formKey by rememberSaveable { mutableStateOf("") }
     var closeError by rememberSaveable { mutableStateOf<String?>(null) }
 
     var createLiveData by remember { mutableStateOf<LiveData<Resource<DepositDetails>>?>(null) }
@@ -241,6 +245,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                 FloatingActionButton(
                     onClick = {
                         formError = null
+                        formKey = UUID.randomUUID().toString()
                         showForm = true
                     },
                     modifier = Modifier.semantics { contentDescription = addLabel }
@@ -266,7 +271,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                     onSubmit = { request ->
                         if (!hasPendingMutation()) {
                             formError = null
-                            createLiveData = depositViewModel.createDeposit(request)
+                            createLiveData = depositViewModel.createDeposit(request, formKey)
                         }
                     }
                 )

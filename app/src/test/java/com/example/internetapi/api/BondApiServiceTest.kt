@@ -52,7 +52,8 @@ class BondApiServiceTest {
                 firstPeriodRate = BigDecimal("4.40"),
                 earlyRedemptionFee = BigDecimal("1.00"),
                 purchaseDate = "2026-12-10"
-            )
+            ),
+            KEY
         ).body()
 
         assertRequest("POST", "/api/bonds")
@@ -75,7 +76,8 @@ class BondApiServiceTest {
                 margin = BigDecimal("1.50"),
                 earlyRedemptionFee = BigDecimal("2.00"),
                 deductFromAccount = false
-            )
+            ),
+            KEY
         )
 
         assertBody(
@@ -143,7 +145,7 @@ class BondApiServiceTest {
 
     @Test
     fun redeemBond_leavesOutMissingDateAndReadsClosedBond() = runBlocking {
-        val closed = helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(40, BigDecimal("99.70"))).body()
+        val closed = helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(40, BigDecimal("99.70")), KEY).body()
 
         assertRequest("POST", "/api/bonds/7/redeem")
         assertBody("""{"quantity":40,"price":99.70}""")
@@ -152,7 +154,7 @@ class BondApiServiceTest {
 
     @Test
     fun redeemBond_sendsRedemptionDate() = runBlocking {
-        helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(1, BigDecimal("100.81"), "2026-12-10"))
+        helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(1, BigDecimal("100.81"), "2026-12-10"), KEY)
 
         assertBody("""{"quantity":1,"price":100.81,"redemptionDate":"2026-12-10"}""")
     }
@@ -184,6 +186,43 @@ class BondApiServiceTest {
         assertTrue(response.isSuccessful)
     }
 
+    @Test
+    fun createBond_sendsRequestKeyHeader() = runBlocking {
+        helper(TOS_JSON).createBond(keyRequest, KEY)
+
+        assertRequest("POST", "/api/bonds")
+        assertEquals(listOf(KEY), sentRequest.headers("Idempotency-Key"))
+        assertBody("""{"accountId":1,"type":"TOS","quantity":3,"firstPeriodRate":4.40}""")
+    }
+
+    @Test
+    fun redeemBond_sendsRequestKeyHeader() = runBlocking {
+        helper(EARLY_JSON).redeemBond(7, RedeemBondRequest(1, BigDecimal("100.81")), KEY)
+
+        assertRequest("POST", "/api/bonds/7/redeem")
+        assertEquals(listOf(KEY), sentRequest.headers("Idempotency-Key"))
+        assertBody("""{"quantity":1,"price":100.81}""")
+    }
+
+    @Test
+    fun createBond_leavesOutHeaderWithoutKey() = runBlocking {
+        service(TOS_JSON).createBond(keyRequest, null)
+
+        assertRequest("POST", "/api/bonds")
+        assertNull(sentRequest.header("Idempotency-Key"))
+    }
+
+    @Test
+    fun redeemBond_leavesOutHeaderWithoutKey() = runBlocking {
+        service(EARLY_JSON).redeemBond(7, RedeemBondRequest(1, BigDecimal("100.81")), null)
+
+        assertRequest("POST", "/api/bonds/7/redeem")
+        assertNull(sentRequest.header("Idempotency-Key"))
+    }
+
+    private val keyRequest =
+        CreateBondRequest(accountId = 1, type = BondType.TOS, quantity = 3, firstPeriodRate = BigDecimal("4.40"))
+
     private fun assertRequest(method: String, path: String) {
         assertEquals(method, sentRequest.method)
         assertEquals(path, sentRequest.url.encodedPath)
@@ -194,7 +233,9 @@ class BondApiServiceTest {
         assertEquals(JsonParser().parse(expectedJson), JsonParser().parse(buffer.readUtf8()))
     }
 
-    private fun helper(responseJson: String): BondApiHelper {
+    private fun helper(responseJson: String): BondApiHelper = BondApiHelperImpl(service(responseJson))
+
+    private fun service(responseJson: String): BondApiService {
         val client = OkHttpClient.Builder().addInterceptor(object : Interceptor {
             override fun intercept(chain: Interceptor.Chain): Response {
                 sentRequest = chain.request()
@@ -207,16 +248,16 @@ class BondApiServiceTest {
                     .build()
             }
         }).build()
-        val service = Retrofit.Builder()
+        return Retrofit.Builder()
             .baseUrl("http://localhost/api/")
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(BondApiService::class.java)
-        return BondApiHelperImpl(service)
     }
 
     private companion object {
+        const val KEY = "bond-request-key-0001"
         const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,"purchasedQuantity":3,
             "purchasePrice":100.00,"nominalValue":300.00,"purchaseDate":"2026-12-10","maturityDate":"2029-12-10",
             "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"missingRates":[],"deductedFromAccount":true,

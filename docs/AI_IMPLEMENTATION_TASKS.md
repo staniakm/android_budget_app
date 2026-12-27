@@ -595,11 +595,12 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 - [x] Stage 3 (early redemption): tests written first by an independent author, implementation by another author.
 - [x] Stage 3: checked by a separate verifier through the UI on the local test API; the rates form was rechecked too.
 - [x] Large fonts and small screens: a long value no longer squeezes out its label (test first).
-- [ ] Known until stage 6: recreating the Activity (font size, language, process death) while a redemption is pending allows a second redemption.
 - [ ] Minor, open: at font scale 2.0 on a 360 dp wide screen the closed tab label is clipped, and with the keyboard and a long error the redeem and rates forms leave almost no room for the focused field.
 - [x] Stage 4 (automatic payouts and corrections): tests first, separate implementation author, separate verifier. Booked payouts were seen in the UI only with data injected through a proxy, because the test API cannot produce them yet.
 - [ ] Minor, open: the booked-amount warning relies on the lists last loaded; a rates form restored while the closed list fails to load may reappear after a later reload.
 - [x] Stage 5 (deleting a bond added by mistake): tests first, separate implementation author, diff reviewed, refund checked through the UI on the local test API.
+- [x] Stage 6 (Idempotency-Key for deposits, bonds and redemption): tests first, separate implementation author and verifier; one saved entry after a font change and after process death on the local test API.
+- [ ] Found, not fixed (older behaviour): after process death the app can restore an API screen with the default server address instead of the configured one.
 - [ ] Later stages: deletion, protection against duplicate submissions, rates fetched by the API.
 
 ### Acceptance criteria
@@ -611,9 +612,9 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ### Risks and notes
 - The account is charged quantity x purchase price (100 PLN per bond by default, less for bonds bought through an exchange), while the nominal value is always quantity x 100 PLN.
-- Creating a bond has no idempotency key. After a timeout, check the list before submitting again.
+- Purchases, deposits and redemptions carry an idempotency key per open form. A newly opened form has a new key, so after a timeout check the list before entering the same operation again.
 - The panel requires a backend that returns `valuation` for every bond, so deploy the backend first.
-- If the Activity is recreated while a purchase is pending (font size or language change), the pending state is lost and the form can be submitted again. The deposits panel works the same way.
+- If the Activity is recreated while a save is pending, the pending state is lost, but a repeated submit carries the same key and the server saves once.
 
 ---
 

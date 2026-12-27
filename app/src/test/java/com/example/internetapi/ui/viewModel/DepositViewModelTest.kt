@@ -30,6 +30,8 @@ import java.math.BigDecimal
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+private const val KEY = "deposit-request-key-0001"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DepositViewModelTest {
 
@@ -65,8 +67,15 @@ class DepositViewModelTest {
     fun createDeposit_passesRequest() {
         val request = createRequest()
 
-        assertEquals(deposit, viewModel.createDeposit(request).awaitUntilStatus(Status.SUCCESS).data)
+        assertEquals(deposit, viewModel.createDeposit(request, KEY).awaitUntilStatus(Status.SUCCESS).data)
         assertEquals(request, helper.created)
+    }
+
+    @Test
+    fun createDeposit_passesRequestKey() {
+        viewModel.createDeposit(createRequest(), KEY).awaitUntilStatus(Status.SUCCESS)
+
+        assertEquals(KEY, helper.createdKey)
     }
 
     @Test
@@ -87,7 +96,7 @@ class DepositViewModelTest {
     fun createDeposit_emitsApiMessageOnError() {
         helper.failure = """{"code":"BAD_REQUEST","message":"Account does not exist or has insufficient funds"}"""
 
-        val resource = viewModel.createDeposit(createRequest()).awaitUntilStatus(Status.ERROR)
+        val resource = viewModel.createDeposit(createRequest(), KEY).awaitUntilStatus(Status.ERROR)
 
         assertEquals("Account does not exist or has insufficient funds", resource.message)
     }
@@ -155,6 +164,7 @@ private val closedDeposit = ClosedDeposit(
 private class FakeDepositApiHelper : DepositApiHelper {
     var failure: String? = null
     var created: CreateDepositRequest? = null
+    var createdKey: String? = null
     var updated: Pair<Long, UpdateDepositRequest>? = null
     var closed: Pair<Long, CloseDepositRequest>? = null
 
@@ -162,8 +172,9 @@ private class FakeDepositApiHelper : DepositApiHelper {
 
     override suspend fun getClosedDeposits(): Response<List<ClosedDeposit>> = respond(listOf(closedDeposit))
 
-    override suspend fun createDeposit(request: CreateDepositRequest): Response<DepositDetails> {
+    override suspend fun createDeposit(request: CreateDepositRequest, requestKey: String): Response<DepositDetails> {
         created = request
+        createdKey = requestKey
         return respond(deposit)
     }
 

@@ -9,6 +9,7 @@ import com.example.internetapi.models.UpdateDepositRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -22,7 +23,10 @@ interface DepositApiService {
     suspend fun getClosedDeposits(): Response<List<ClosedDeposit>>
 
     @POST(DEPOSITS)
-    suspend fun createDeposit(@Body request: CreateDepositRequest): Response<DepositDetails>
+    suspend fun createDeposit(
+        @Body request: CreateDepositRequest,
+        @Header("Idempotency-Key") requestKey: String?
+    ): Response<DepositDetails>
 
     @PUT("$DEPOSITS/{id}")
     suspend fun updateDeposit(@Path("id") id: Long, @Body request: UpdateDepositRequest): Response<DepositDetails>
@@ -36,8 +40,8 @@ class DepositApiHelperImpl @Inject constructor(private val apiService: DepositAp
 
     override suspend fun getClosedDeposits(): Response<List<ClosedDeposit>> = apiService.getClosedDeposits()
 
-    override suspend fun createDeposit(request: CreateDepositRequest): Response<DepositDetails> =
-        apiService.createDeposit(request)
+    override suspend fun createDeposit(request: CreateDepositRequest, requestKey: String): Response<DepositDetails> =
+        apiService.createDeposit(request, requestKey)
 
     override suspend fun updateDeposit(id: Long, request: UpdateDepositRequest): Response<DepositDetails> =
         apiService.updateDeposit(id, request)
@@ -49,7 +53,7 @@ class DepositApiHelperImpl @Inject constructor(private val apiService: DepositAp
 interface DepositApiHelper {
     suspend fun getDeposits(): Response<List<DepositDetails>>
     suspend fun getClosedDeposits(): Response<List<ClosedDeposit>>
-    suspend fun createDeposit(request: CreateDepositRequest): Response<DepositDetails>
+    suspend fun createDeposit(request: CreateDepositRequest, requestKey: String): Response<DepositDetails>
     suspend fun updateDeposit(id: Long, request: UpdateDepositRequest): Response<DepositDetails>
     suspend fun closeDeposit(id: Long, request: CloseDepositRequest): Response<ClosedDeposit>
 }
