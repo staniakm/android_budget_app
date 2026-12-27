@@ -6,6 +6,12 @@ The project rules (no Git commands for production work, Trello process, test-fir
 
 @AGENTS.md
 
+## Subagents and reporting
+
+- Give every subagent `docs/AGENT_BRIEF.md`. It also holds the screen test commands and the server setup for real UI checks.
+- A separate UI verifier only for large stages. Haiku for small fixes. Resume an existing agent instead of starting a new one.
+- Do not reply to acknowledgements from other sessions. One report after each commit.
+
 ## Commands
 
 Build with **JDK 17**; the AGP 7.3 / Kotlin 1.7.10 / Gradle 7.4 stack does not support JDK 21. On this machine the default `JAVA_HOME` points to a JRE, so set it to a full JDK first:
