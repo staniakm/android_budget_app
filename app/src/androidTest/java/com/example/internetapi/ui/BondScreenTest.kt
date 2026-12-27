@@ -404,12 +404,14 @@ class BondScreenTest {
         openList("OTS0101")
 
         val redeem = text(R.string.bond_redeem)
-        assertEquals(listOf(redeem), cardButtons("OTS0101"))
+        // All three bonds are complete and unsettled, so each of them can be deleted too.
+        val delete = text(R.string.bond_delete)
+        assertEquals(listOf(redeem, delete).sorted(), cardButtons("OTS0101").sorted())
         assertEquals(
-            listOf(text(R.string.bond_edit_rates), redeem).sorted(),
+            listOf(text(R.string.bond_edit_rates), redeem, delete).sorted(),
             cardButtons(ROR_SERIES).sorted()
         )
-        assertEquals(listOf(redeem), cardButtons("TOS0303"))
+        assertEquals(listOf(redeem, delete).sorted(), cardButtons("TOS0303").sorted())
     }
 
     @Test
@@ -1934,6 +1936,238 @@ class BondScreenTest {
         assertEquals(listOf(CLOSED_ID to ratesRequest(3 to "4.5")), bonds.updateCalls.toList())
     }
 
+    // Deleting
+
+    @Test
+    fun deleteStrings_haveExactPolishTexts() {
+        assertEquals("Usuń", text(R.string.bond_delete))
+        assertEquals("Usunąć obligacje X?", context.getString(R.string.bond_delete_title, "X"))
+        assertEquals("Usuń na stałe", text(R.string.bond_delete_confirm))
+        assertEquals(
+            "Na konto B wróci A. Usunięcia nie można cofnąć.",
+            context.getString(R.string.bond_delete_returns, "A", "B")
+        )
+        assertEquals(
+            "Zakup nie pobrał pieniędzy z konta, więc saldo się nie zmieni. Usunięcia nie można cofnąć.",
+            text(R.string.bond_delete_no_return)
+        )
+        assertEquals("Obligacje zostały usunięte", text(R.string.success_bond_deleted))
+        assertEquals("Nie udało się usunąć obligacji: X", context.getString(R.string.error_bond_delete, "X"))
+    }
+
+    /** Past periods and missing rates do not block deleting, only redemptions and settlements do. */
+    @Test
+    fun deleteButton_isOfferedOnlyWithAllBondsAndNoSettledPeriod() {
+        val history = listOf(
+            periodOf(1, today.minusMonths(2), today.minusMonths(1), "3.00"),
+            periodOf(2, today.minusMonths(1), today.plusMonths(1), null)
+        )
+        bonds.items = listOf(
+            bondOf(1, "OTS0101", history).copy(missingRates = listOf(1)),
+            bondOf(2, "OTS0202", quantity = 2).copy(purchasedQuantity = 3),
+            settledBond(3, "ROR0303")
+        )
+        openList("OTS0101")
+
+        val delete = text(R.string.bond_delete)
+        assertTrue(delete in cardButtons("OTS0101"))
+        assertFalse(delete in cardButtons("OTS0202"))
+        assertFalse(delete in cardButtons("ROR0303"))
+    }
+
+    @Test
+    fun deleteButton_isDisabledWhileAnotherMutationIsPending() {
+        val gate = CompletableDeferred<Unit>().also { bonds.redeemGate = it }
+        bonds.redeemFailure = bondError("Try later")
+        bonds.items = listOf(bondOf(1, "OTS0101"), bondOf(2, "OTS0202"))
+        val owner = resumedOwner()
+        openScreen(owner)
+        waitFor(hasText("OTS0101"))
+        showRedeem("OTS0101")
+        fillRedeem("1", "100")
+        confirmRedeem()
+        composeRule.waitUntil(TIMEOUT) { bonds.redeemCalls.isNotEmpty() }
+        // Without its bond the redeem form is gone while the request is still pending.
+        bonds.items = listOf(bondOf(2, "OTS0202"))
+        resumeAgain(owner)
+        waitFor(hasText("OTS0202"))
+
+        composeRule.onNode(deleteButton("OTS0202")).assertIsNotEnabled()
+        gate.complete(Unit)
+        waitFor(deleteButton("OTS0202") and isEnabled())
+    }
+
+    @Test
+    fun deleteDialog_tellsHowMuchReturnsToTheAccount() {
+        bonds.items = listOf(bondOf(1, "OTS0101", price = "99.90").copy(deductedFromAccount = true))
+        openDelete("OTS0101")
+
+        val returns = context.getString(R.string.bond_delete_returns, money("299.70"), "Main")
+        composeRule.onNode(inDialog(context.getString(R.string.bond_delete_title, "OTS0101"))).assertExists()
+        composeRule.onNode(inDialog(returns)).assertExists()
+        composeRule.onNode(inDialog(text(R.string.bond_delete_no_return))).assertDoesNotExist()
+        composeRule.onNode(
+            hasTestTag(BondTestTags.DeleteConfirm) and hasText(text(R.string.bond_delete_confirm))
+        ).assertIsEnabled()
+        composeRule.onNode(inDialog(text(R.string.cancel)) and hasClickAction()).assertExists()
+        assertEquals(0, bonds.deleteCalls.size)
+    }
+
+    @Test
+    fun deleteDialog_saysThatBalanceStaysWhenPurchaseWasNotDeducted() {
+        bonds.items = listOf(bondOf(1, "OTS0101", price = "99.90"))
+        openDelete("OTS0101")
+
+        composeRule.onNode(inDialog(text(R.string.bond_delete_no_return))).assertExists()
+        composeRule.onNode(inDialog(context.getString(R.string.bond_delete_returns, money("299.70"), "Main")))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun deleteDialog_dismissSendsNothing() {
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        openDelete("OTS0101")
+
+        composeRule.onNode(inDialog(text(R.string.cancel)) and hasClickAction()).performClick()
+
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithText("OTS0101").assertExists()
+        assertEquals(0, bonds.deleteCalls.size)
+    }
+
+    /** The bonds are not loaded yet right after the restoration, which must not close the dialog. */
+    @Test
+    fun deleteDialog_survivesStateRestoration() {
+        bonds.items = listOf(bondOf(1, "OTS0101"), bondOf(2, "OTS0202"))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent())
+        waitFor(hasText("OTS0101"))
+        showDelete("OTS0202")
+        val gate = CompletableDeferred<Unit>().also { bonds.loadGate = it }
+        val bondLoads = bonds.loads
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitUntil(TIMEOUT) { bonds.loads > bondLoads }
+        composeRule.waitForIdle()
+        gate.complete(Unit)
+
+        waitFor(inDialog(context.getString(R.string.bond_delete_title, "OTS0202")))
+        confirmDelete()
+        waitFor(hasText(text(R.string.success_bond_deleted)))
+        assertEquals(listOf(2L), bonds.deleteCalls.toList())
+    }
+
+    @Test
+    fun delete_isSentOnceForTwoTapsBeforeRecomposition() {
+        val gate = CompletableDeferred<Unit>().also { bonds.deleteGate = it }
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        openDelete("OTS0101")
+        composeRule.onNodeWithTag(BondTestTags.DeleteConfirm).clickTwiceBeforeRecomposition()
+
+        composeRule.waitUntil(TIMEOUT) { bonds.deleteCalls.isNotEmpty() }
+        gate.complete(Unit)
+        waitFor(hasText(text(R.string.success_bond_deleted)))
+        assertEquals(listOf(1L), bonds.deleteCalls.toList())
+    }
+
+    @Test
+    fun deleteSuccess_closesDialogReloadsEverythingAndRemovesTheBond() {
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        openDelete("OTS0101")
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+        val accountLoads = accounts.loads
+        confirmDelete()
+
+        waitFor(hasText(text(R.string.success_bond_deleted)))
+        composeRule.waitUntil(TIMEOUT) {
+            bonds.loads > bondLoads && bonds.closedLoads > closedLoads && accounts.loads > accountLoads
+        }
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        waitFor(hasText(text(R.string.bonds_empty)))
+        composeRule.onNodeWithText("OTS0101").assertDoesNotExist()
+        assertEquals(listOf(1L), bonds.deleteCalls.toList())
+    }
+
+    @Test
+    fun deleteError_isShownAndReloadsEverything() {
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        bonds.deleteFailure = bondError("Account does not exist")
+        openDelete("OTS0101")
+        val bondLoads = bonds.loads
+        val closedLoads = bonds.closedLoads
+        val accountLoads = accounts.loads
+        confirmDelete()
+
+        waitFor(hasText(context.getString(R.string.error_bond_delete, "Account does not exist")))
+        composeRule.waitUntil(TIMEOUT) {
+            bonds.loads > bondLoads && bonds.closedLoads > closedLoads && accounts.loads > accountLoads
+        }
+        composeRule.onNodeWithText("OTS0101").assertExists()
+        assertEquals(listOf(1L), bonds.deleteCalls.toList())
+    }
+
+    @Test
+    fun deleteError_isShownWhenBondIsGoneAfterReload() {
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        openDelete("OTS0101")
+        bonds.items = emptyList()
+        bonds.deleteFailure = bondError("Bond does not exist")
+        confirmDelete()
+
+        waitFor(hasText(text(R.string.bonds_empty)))
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        waitForDisplayed(hasText(context.getString(R.string.error_bond_delete, "Bond does not exist")))
+    }
+
+    @Test
+    fun deleteDialog_closesWhenBondDisappears() {
+        assertDeleteDialogClosesAfterReload { emptyList() }
+    }
+
+    @Test
+    fun deleteDialog_closesWhenSomeBondsAreRedeemed() {
+        assertDeleteDialogClosesAfterReload { listOf(it.copy(quantity = 2)) }
+    }
+
+    @Test
+    fun deleteDialog_closesWhenAPeriodGetsSettled() {
+        assertDeleteDialogClosesAfterReload { listOf(settledBond(1, "OTS0101")) }
+    }
+
+    private fun assertDeleteDialogClosesAfterReload(reloaded: (BondDetails) -> List<BondDetails>) {
+        val bond = bondOf(1, "OTS0101")
+        bonds.items = listOf(bond)
+        val owner = resumedOwner()
+        openDelete("OTS0101", owner)
+
+        bonds.items = reloaded(bond)
+        resumeAgain(owner)
+
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        assertEquals(0, bonds.deleteCalls.size)
+    }
+
+    private fun openDelete(series: String, owner: LifecycleOwner? = null) {
+        openScreen(owner)
+        waitFor(hasText(series))
+        waitFor(hasText("Main"))
+        showDelete(series)
+    }
+
+    private fun deleteButton(series: String): SemanticsMatcher =
+        hasText(text(R.string.bond_delete)) and hasClickAction() and hasAnySibling(hasText(series))
+
+    private fun showDelete(series: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(deleteButton(series))
+        composeRule.onNode(deleteButton(series)).performScrollTo().performClick()
+        waitFor(hasTestTag(BondTestTags.DeleteConfirm))
+    }
+
+    private fun confirmDelete() {
+        composeRule.onNodeWithTag(BondTestTags.DeleteConfirm).performClick()
+    }
+
     private fun openClosedRates(bond: ClosedBond, owner: LifecycleOwner? = null) {
         bonds.closedItems = listOf(bond)
         openScreen(owner)
@@ -2594,6 +2828,18 @@ private class FakeBonds : BondApiHelper {
     /** Each load waits for the gate which was set when it started. */
     @Volatile var closedGate: CompletableDeferred<Unit>? = null
     @Volatile var redeemGate: CompletableDeferred<Unit>? = null
+
+    val deleteCalls = CopyOnWriteArrayList<Long>()
+    @Volatile var deleteFailure: String? = null
+    @Volatile var deleteGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun deleteBond(id: Long): Response<Unit> {
+        deleteCalls += id
+        deleteGate?.await()
+        deleteFailure?.let { return failedResponse(it) }
+        items = items.filterNot { it.id == id }
+        return Response.success(Unit)
+    }
 
     override suspend fun getClosedBonds(): Response<List<ClosedBond>> {
         val gate = closedGate

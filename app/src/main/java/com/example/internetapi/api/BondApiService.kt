@@ -8,6 +8,7 @@ import com.example.internetapi.models.RedeemBondRequest
 import com.example.internetapi.models.UpdateBondRatesRequest
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -29,6 +30,9 @@ interface BondApiService {
 
     @POST("$BONDS/{id}/redeem")
     suspend fun redeemBond(@Path("id") id: Long, @Body request: RedeemBondRequest): Response<ClosedBond>
+
+    @DELETE("$BONDS/{id}")
+    suspend fun deleteBond(@Path("id") id: Long): Response<Unit>
 }
 
 class BondApiHelperImpl @Inject constructor(private val apiService: BondApiService) : BondApiHelper {
@@ -44,6 +48,8 @@ class BondApiHelperImpl @Inject constructor(private val apiService: BondApiServi
 
     override suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond> =
         apiService.redeemBond(id, request)
+
+    override suspend fun deleteBond(id: Long): Response<Unit> = apiService.deleteBond(id)
 }
 
 interface BondApiHelper {
@@ -52,4 +58,5 @@ interface BondApiHelper {
     suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails>
     suspend fun getClosedBonds(): Response<List<ClosedBond>>
     suspend fun redeemBond(id: Long, request: RedeemBondRequest): Response<ClosedBond>
+    suspend fun deleteBond(id: Long): Response<Unit>
 }

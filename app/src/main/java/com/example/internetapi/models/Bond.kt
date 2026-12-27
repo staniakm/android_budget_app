@@ -77,8 +77,14 @@ data class BondDetails(
     /** Periods whose payout waits for the rate. */
     val missingRates: List<Int> = emptyList(),
     /** Day the redemption money is paid. It may differ from [maturityDate]. */
-    val maturityPaymentDate: String? = null
+    val maturityPaymentDate: String? = null,
+    /** True when the purchase was paid from the account. */
+    val deductedFromAccount: Boolean = false
 ) {
+    /** Only a bond added by mistake may be deleted: nothing redeemed and nothing paid yet. */
+    val deletable: Boolean
+        get() = quantity == purchasedQuantity && periods.none { it.settlement != null }
+
     /** Null when the bond has already matured. */
     fun currentPeriod(today: LocalDate): BondPeriod? =
         periods.firstOrNull { today >= LocalDate.parse(it.startDate) && today < LocalDate.parse(it.endDate) }

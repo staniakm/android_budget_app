@@ -108,6 +108,7 @@ object BondTestTags {
     const val RedeemQuantity = "bondRedeemQuantity"
     const val RedeemPrice = "bondRedeemPrice"
     const val RedeemConfirm = "bondRedeemConfirm"
+    const val DeleteConfirm = "bondDeleteConfirm"
 
     fun rateField(period: Int) = "bondRate$period"
 }
@@ -209,8 +210,13 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     var redeemLiveData by remember { mutableStateOf<LiveData<Resource<ClosedBond>>?>(null) }
     val redeemResource = observeResource(redeemLiveData)
 
+    var deleteBondId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleteLiveData by remember { mutableStateOf<LiveData<Resource<Unit>>?>(null) }
+    val deleteResource = observeResource(deleteLiveData)
+
     // Callbacks must call this instead of reading isMutating, which is stale until the next recomposition.
-    fun hasPendingMutation() = createLiveData != null || ratesLiveData != null || redeemLiveData != null
+    fun hasPendingMutation() = createLiveData != null || ratesLiveData != null || redeemLiveData != null ||
+        deleteLiveData != null
     val isMutating = hasPendingMutation()
 
     // Lists are also reloaded after an error: the request may have reached the server.
@@ -276,6 +282,26 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
         }
     }
 
+    LaunchedEffect(deleteLiveData, deleteResource?.status) {
+        when (deleteResource?.status) {
+            Status.SUCCESS -> {
+                val deletedId = deleteBondId
+                deleteLiveData = null
+                deleteBondId = null
+                bonds = bonds?.filterNot { it.id == deletedId }
+                refreshKey += 1
+                showMessage(context.getString(R.string.success_bond_deleted))
+            }
+            Status.ERROR -> {
+                deleteLiveData = null
+                deleteBondId = null
+                refreshKey += 1
+                showMessage(context.getString(R.string.error_bond_delete, deleteResource.message))
+            }
+            else -> Unit
+        }
+    }
+
     // The rates form is gone together with its bond, so its error has to be shown elsewhere.
     // A pending request is waited for, because it may still bring an error to show.
     // A bond may move between the lists, so both have to be loaded again before it counts as gone.
@@ -298,6 +324,15 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
         }
     }
 
+    // Null bonds are not loaded yet, so they say nothing about the bond.
+    LaunchedEffect(bonds, deleteLiveData) {
+        val loaded = bonds ?: return@LaunchedEffect
+        if (deleteLiveData == null && loaded.none { it.id == deleteBondId && it.deletable }) {
+            deleteBondId = null
+        }
+    }
+
+    val deleteBond = bonds?.firstOrNull { it.id == deleteBondId && it.deletable }
     val redeemBond = bonds?.firstOrNull { it.id == redeemBondId }
     val foundRatesTarget = ratesBondId?.let { ratesTarget(it, bonds.orEmpty(), closedBonds.orEmpty()) }
     // Keeps the form open while the bond moves from one list to the other.
@@ -309,6 +344,16 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     val closedListState = rememberLazyListState()
     val isLoading = isMutating ||
         listOf(bondsResource, closedResource, accountsResource).any { it?.status == Status.LOADING }
+
+    deleteBond?.let { bond ->
+        DeleteBondDialog(
+            bond = bond,
+            accountName = accountName(accounts, bond.accountId),
+            enabled = !isMutating,
+            onConfirm = { if (!hasPendingMutation()) deleteLiveData = bondViewModel.deleteBond(bond.id) },
+            onDismiss = { if (!hasPendingMutation()) deleteBondId = null }
+        )
+    }
 
     Scaffold(
         scaffoldState = scaffoldState,
@@ -414,7 +459,8 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                                 onRedeem = {
                                     redeemError = null
                                     redeemBondId = it.id
-                                }
+                                },
+                                onDelete = { deleteBondId = it.id }
                             )
                         }
                     } else {
@@ -452,7 +498,8 @@ private fun BondCard(
     payoutsExpanded: Boolean,
     onTogglePayouts: () -> Unit,
     onEditRates: () -> Unit,
-    onRedeem: () -> Unit
+    onRedeem: () -> Unit,
+    onDelete: () -> Unit
 ) {
     InvestmentCard {
         Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
@@ -487,7 +534,50 @@ private fun BondCard(
         OutlinedButton(onClick = onRedeem, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(text = stringResource(id = R.string.bond_redeem))
         }
+        if (bond.deletable) {
+            TextButton(onClick = onDelete, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(text = stringResource(id = R.string.bond_delete))
+            }
+        }
     }
+}
+
+@Composable
+private fun DeleteBondDialog(
+    bond: BondDetails,
+    accountName: String,
+    enabled: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.bond_delete_title, bond.series)) },
+        text = {
+            Text(
+                text = if (bond.deductedFromAccount) {
+                    val paid = bond.purchasePrice * bond.purchasedQuantity.toBigDecimal()
+                    stringResource(id = R.string.bond_delete_returns, paid.asMoney(), accountName)
+                } else {
+                    stringResource(id = R.string.bond_delete_no_return)
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = enabled,
+                modifier = Modifier.testTag(BondTestTags.DeleteConfirm)
+            ) {
+                Text(text = stringResource(id = R.string.bond_delete_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = enabled) {
+                Text(text = stringResource(id = R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable

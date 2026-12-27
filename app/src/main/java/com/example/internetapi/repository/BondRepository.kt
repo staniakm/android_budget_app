@@ -14,4 +14,5 @@ class BondRepository @Inject constructor(
     suspend fun updateRates(id: Long, request: UpdateBondRatesRequest) = apiHelper.updateRates(id, request)
     suspend fun getClosedBonds() = apiHelper.getClosedBonds()
     suspend fun redeemBond(id: Long, request: RedeemBondRequest) = apiHelper.redeemBond(id, request)
+    suspend fun deleteBond(id: Long) = apiHelper.deleteBond(id)
 }

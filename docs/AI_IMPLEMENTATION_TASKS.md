@@ -599,6 +599,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 - [ ] Minor, open: at font scale 2.0 on a 360 dp wide screen the closed tab label is clipped, and with the keyboard and a long error the redeem and rates forms leave almost no room for the focused field.
 - [x] Stage 4 (automatic payouts and corrections): tests first, separate implementation author, separate verifier. Booked payouts were seen in the UI only with data injected through a proxy, because the test API cannot produce them yet.
 - [ ] Minor, open: the booked-amount warning relies on the lists last loaded; a rates form restored while the closed list fails to load may reappear after a later reload.
+- [x] Stage 5 (deleting a bond added by mistake): tests first, separate implementation author, diff reviewed, refund checked through the UI on the local test API.
 - [ ] Later stages: deletion, protection against duplicate submissions, rates fetched by the API.
 
 ### Acceptance criteria

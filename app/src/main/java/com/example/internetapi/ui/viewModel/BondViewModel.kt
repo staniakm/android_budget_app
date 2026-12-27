@@ -34,4 +34,8 @@ class BondViewModel @Inject constructor(private val bondRepository: BondReposito
     fun redeemBond(id: Long, request: RedeemBondRequest): LiveData<Resource<ClosedBond>> {
         return executeLiveDataSingle { bondRepository.redeemBond(id, request) }
     }
+
+    fun deleteBond(id: Long): LiveData<Resource<Unit>> {
+        return executeLiveDataSingle { bondRepository.deleteBond(id) }
+    }
 }

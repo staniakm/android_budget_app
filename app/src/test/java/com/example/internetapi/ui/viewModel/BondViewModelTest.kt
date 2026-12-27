@@ -156,6 +156,26 @@ class BondViewModelTest {
         )
     }
 
+    @Test
+    fun deleteBond_emitsLoadingThenSuccess() {
+        val result = viewModel.deleteBond(7)
+
+        result.awaitUntilStatus(Status.LOADING)
+        helper.release.complete(Unit)
+        result.awaitUntilStatus(Status.SUCCESS)
+        assertEquals(listOf(7L), helper.deleted)
+    }
+
+    @Test
+    fun deleteBond_emitsApiMessageOnError() {
+        helper.failWith("Redeemed bond cannot be deleted")
+
+        assertEquals(
+            "Redeemed bond cannot be deleted",
+            viewModel.deleteBond(7).awaitUntilStatus(Status.ERROR).message
+        )
+    }
+
     private fun <T> LiveData<Resource<T>>.awaitUntilStatus(target: Status): Resource<T> {
         var result: Resource<T>? = null
         val latch = CountDownLatch(1)
@@ -221,6 +241,7 @@ private class FakeBondApiHelper : BondApiHelper {
     val created = mutableListOf<CreateBondRequest>()
     val updated = mutableListOf<Pair<Long, UpdateBondRatesRequest>>()
     val redeemed = mutableListOf<Pair<Long, RedeemBondRequest>>()
+    val deleted = mutableListOf<Long>()
     private var failure: String? = null
 
     fun failWith(message: String) {
@@ -238,6 +259,11 @@ private class FakeBondApiHelper : BondApiHelper {
     override suspend fun updateRates(id: Long, request: UpdateBondRatesRequest): Response<BondDetails> {
         updated += id to request
         return respond(bond)
+    }
+
+    override suspend fun deleteBond(id: Long): Response<Unit> {
+        deleted += id
+        return respond(Unit)
     }
 
     override suspend fun getClosedBonds(): Response<List<ClosedBond>> = respond(listOf(closedBond))

@@ -217,6 +217,13 @@
     <string name="bond_hide_payouts">Ukryj wypłaty</string>
     <string name="bond_payout_period">Okres %1$d, %2$s</string>
     <string name="bond_payout_details">Brutto %1$s, podatek %2$s</string>
+    <string name="bond_delete">Usuń</string>
+    <string name="bond_delete_title">Usunąć obligacje %1$s?</string>
+    <string name="bond_delete_confirm">Usuń na stałe</string>
+    <string name="bond_delete_returns">Na konto %2$s wróci %1$s. Usunięcia nie można cofnąć.</string>
+    <string name="bond_delete_no_return">Zakup nie pobrał pieniędzy z konta, więc saldo się nie zmieni. Usunięcia nie można cofnąć.</string>
+    <string name="success_bond_deleted">Obligacje zostały usunięte</string>
+    <string name="error_bond_delete">Nie udało się usunąć obligacji: %1$s</string>
     <string name="bond_redeemed_at_maturity">Wykup w terminie</string>
     <string name="bond_booked_change_title">Zmienić zaksięgowane kwoty?</string>
     <string name="bond_booked_change_text">Ta poprawka zmieni już zaksięgowaną wypłatę, przychód i saldo konta. Saldo może spaść poniżej zera.</string>

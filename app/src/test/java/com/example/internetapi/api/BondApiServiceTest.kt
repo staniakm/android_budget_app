@@ -22,6 +22,8 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -172,6 +174,16 @@ class BondApiServiceTest {
         assertEquals("2026-12-28", closed.maturityPaymentDate)
     }
 
+    /** The API answers a deletion with 200 and no content at all. */
+    @Test
+    fun deleteBond_sendsDeleteAndAcceptsEmptyBody() = runBlocking {
+        val response = helper("").deleteBond(7)
+
+        assertRequest("DELETE", "/api/bonds/7")
+        assertNull(sentRequest.body)
+        assertTrue(response.isSuccessful)
+    }
+
     private fun assertRequest(method: String, path: String) {
         assertEquals(method, sentRequest.method)
         assertEquals(path, sentRequest.url.encodedPath)
@@ -207,7 +219,7 @@ class BondApiServiceTest {
     private companion object {
         const val TOS_FIELDS = """"id":1,"accountId":1,"type":"TOS","series":"TOS1229","quantity":3,"purchasedQuantity":3,
             "purchasePrice":100.00,"nominalValue":300.00,"purchaseDate":"2026-12-10","maturityDate":"2029-12-10",
-            "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"missingRates":[],
+            "recordedDate":"2026-12-26","margin":null,"earlyRedemptionFee":1.00,"missingRates":[],"deductedFromAccount":true,
             "maturityPaymentDate":"2029-12-10","periods":[
             {"number":1,"startDate":"2026-12-10","endDate":"2027-12-10","annualRate":4.40},
             {"number":2,"startDate":"2027-12-10","endDate":"2028-12-10","annualRate":4.40},
@@ -222,7 +234,7 @@ class BondApiServiceTest {
             "currentValue":313.20,"estimated":false,"ifRedeemedToday":null}}"""
         const val COI_JSON = """{"id":2,"accountId":1,"type":"COI","series":"COI1230","quantity":50,"purchasedQuantity":50,
             "purchasePrice":99.90,"nominalValue":5000.00,"purchaseDate":"2026-12-26","maturityDate":"2030-12-26",
-            "recordedDate":"2026-12-26","margin":1.50,"earlyRedemptionFee":2.00,"missingRates":[],
+            "recordedDate":"2026-12-26","margin":1.50,"earlyRedemptionFee":2.00,"missingRates":[],"deductedFromAccount":false,
             "maturityPaymentDate":"2030-12-26","periods":[
             {"number":1,"startDate":"2026-12-26","endDate":"2027-12-26","annualRate":4.75},
             {"number":2,"startDate":"2027-12-26","endDate":"2028-12-26","annualRate":null},
@@ -235,7 +247,7 @@ class BondApiServiceTest {
         const val PARTLY_REDEEMED_JSON = """{"id":3,"accountId":1,"type":"ROR","series":"ROR1027","quantity":60,
             "purchasedQuantity":100,"purchasePrice":100.00,"nominalValue":6000.00,"purchaseDate":"2026-10-15",
             "maturityDate":"2027-10-15","recordedDate":"2026-10-15","margin":0.00,"earlyRedemptionFee":0.50,
-            "periods":[
+            "deductedFromAccount":false,"periods":[
             {"number":1,"startDate":"2026-10-15","endDate":"2026-11-15","annualRate":4.00,"paymentDate":"2026-11-16"},
             {"number":2,"startDate":"2026-11-15","endDate":"2026-12-15","annualRate":null,"paymentDate":null}],
             "valuation":{"date":"2026-12-26","accruedInterest":0.00,"currentValue":6000.00,"estimated":false,
@@ -259,7 +271,7 @@ class BondApiServiceTest {
         const val SETTLED_JSON = """{"id":3,"accountId":1,"type":"ROR","series":"ROR1226","quantity":100,
             "purchasedQuantity":100,"purchasePrice":100.00,"nominalValue":10000.00,"purchaseDate":"2025-12-26",
             "maturityDate":"2026-12-26","recordedDate":"2026-10-15","margin":0.00,"earlyRedemptionFee":0.50,
-            "missingRates":[2,3],"maturityPaymentDate":"2026-12-28","periods":[$SETTLED_PERIOD,
+            "missingRates":[2,3],"deductedFromAccount":false,"maturityPaymentDate":"2026-12-28","periods":[$SETTLED_PERIOD,
             {"number":2,"startDate":"2026-11-15","endDate":"2026-12-15","annualRate":null,"paymentDate":null,
             "settlement":null}],
             "valuation":{"date":"2026-12-26","accruedInterest":0.00,"currentValue":10000.00,"estimated":false,
@@ -354,7 +366,8 @@ class BondApiServiceTest {
                     payout = BigDecimal("300.00")
                 )
             ),
-            maturityPaymentDate = "2029-12-10"
+            maturityPaymentDate = "2029-12-10",
+            deductedFromAccount = true
         )
         val coiBond = BondDetails(
             id = 2,
@@ -389,7 +402,8 @@ class BondApiServiceTest {
                     payout = BigDecimal("4999.05")
                 )
             ),
-            maturityPaymentDate = "2030-12-26"
+            maturityPaymentDate = "2030-12-26",
+            deductedFromAccount = false
         )
     }
 }
