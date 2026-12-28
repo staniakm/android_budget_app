@@ -1,5 +1,9 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
@@ -19,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -166,13 +169,6 @@ internal fun AccountScreen(
                     contentPadding = PaddingValues(0.dp),
                     verticalArrangement = Arrangement.spacedBy(AccountDefaults.ItemSpacing.dp)
                 ) {
-                    item {
-                        Text(
-                            text = stringResource(id = com.example.internetapi.R.string.start_menu_account),
-                            style = MaterialTheme.typography.h5
-                        )
-                    }
-
                     items(items) { account ->
                         AccountCard(
                             account = account,
@@ -237,15 +233,23 @@ private fun AccountCard(
                     style = MaterialTheme.typography.h6,
                     fontWeight = FontWeight.SemiBold
                 )
-                Button(onClick = onEdit) {
-                    Text(text = stringResource(id = com.example.internetapi.R.string.edit_account_btn_text))
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = stringResource(id = com.example.internetapi.R.string.edit_account_btn_text),
+                        tint = MaterialTheme.colors.primary
+                    )
                 }
             }
 
-            Text(
-                text = "Stan konta: ${formatMoney(account.moneyAmount)}",
-                style = MaterialTheme.typography.body1
-            )
+            Column {
+                Text(text = "Stan konta", style = MaterialTheme.typography.caption)
+                Text(
+                    text = formatMoney(account.moneyAmount),
+                    style = MaterialTheme.typography.h5,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -253,10 +257,12 @@ private fun AccountCard(
             ) {
                 Text(
                     text = "Przychód: ${formatMoney(account.income)}",
+                    color = incomeColor(),
                     style = MaterialTheme.typography.body2
                 )
                 Text(
                     text = "Wydatki: ${formatMoney(account.expense)}",
+                    color = outcomeColor(),
                     style = MaterialTheme.typography.body2
                 )
             }

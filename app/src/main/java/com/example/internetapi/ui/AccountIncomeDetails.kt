@@ -129,22 +129,20 @@ private fun AccountIncomeDetailsScreen(
 
                 item {
                     Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-                        Row(
+                        // The label is above the sum, so it does not wrap with a large system font.
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(AccountIncomeDetailsDefaults.CardPadding.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(AccountIncomeDetailsDefaults.CardPadding.dp)
                         ) {
                             Text(
                                 text = stringResource(id = com.example.internetapi.R.string.income),
-                                modifier = Modifier.weight(0.3f),
-                                style = MaterialTheme.typography.h6
+                                style = MaterialTheme.typography.caption
                             )
                             Text(
                                 text = incomeSum,
-                                modifier = Modifier.weight(0.7f),
-                                style = MaterialTheme.typography.h6
+                                style = MaterialTheme.typography.h5,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }

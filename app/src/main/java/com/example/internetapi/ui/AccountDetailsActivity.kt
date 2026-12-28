@@ -1,5 +1,9 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.FloatingActionButton
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -233,6 +237,8 @@ internal fun AccountDetailsScreen(
     val accountsResource = observeResource(accountsLiveData)
     var shownIncome by rememberSaveable(accountId) { mutableStateOf(incomeSum) }
     var shownOutcome by rememberSaveable(accountId) { mutableStateOf(outcomeSum) }
+    // The balance is the current one, so a month change keeps it.
+    var shownBalance by rememberSaveable(accountId) { mutableStateOf(NO_SUM) }
     // The held accounts are empty after a process restart, so the loaded ones are preferred.
     var transferTargets by remember { mutableStateOf(AccountHolder.accounts.filter { it.id != accountId }) }
     LaunchedEffect(accountsResource) {
@@ -240,6 +246,7 @@ internal fun AccountDetailsScreen(
             transferTargets = list.filter { it.id != accountId }.map { it.toSimpleAccount() }
         }
         accountsResource?.data?.firstOrNull { it.id == accountId }?.let {
+            shownBalance = formatMoney(it.moneyAmount)
             shownIncome = formatMoney(it.income)
             shownOutcome = formatMoney(it.expense)
         }
@@ -262,6 +269,7 @@ internal fun AccountDetailsScreen(
     val incomeTypesResource = observeResource(incomeTypesLiveData)
 
     var showTransferDialog by rememberSaveable(accountId) { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(false) }
 
     var transferRequestKey by rememberSaveable(accountId) { mutableStateOf(0) }
     var transferLiveData by remember {
@@ -328,7 +336,40 @@ internal fun AccountDetailsScreen(
         transferResource?.status == Status.LOADING ||
         addIncomeResource?.status == Status.LOADING
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(
+        scaffoldState = scaffoldState,
+        floatingActionButton = {
+            Box {
+                FloatingActionButton(onClick = { showActions = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(id = R.string.add_action)
+                    )
+                }
+                DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                    DropdownMenuItem(onClick = {
+                        showActions = false
+                        onOpenOutcomeRegister()
+                    }) {
+                        Text(text = stringResource(id = R.string.add_invoice))
+                    }
+                    DropdownMenuItem(onClick = {
+                        showActions = false
+                        showIncomeDialog = true
+                        incomeTypesKey += 1
+                    }) {
+                        Text(text = stringResource(id = R.string.add_income))
+                    }
+                    DropdownMenuItem(onClick = {
+                        showActions = false
+                        showTransferDialog = true
+                    }) {
+                        Text(text = stringResource(id = R.string.transfer_money))
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -343,7 +384,8 @@ internal fun AccountDetailsScreen(
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(12.dp),
+                    // The bottom space keeps the last operation above the floating button.
+                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
@@ -363,46 +405,31 @@ internal fun AccountDetailsScreen(
                                     .padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                SumRow(
-                                    label = stringResource(id = R.string.income),
-                                    value = shownIncome,
-                                    onClick = { onOpenIncomeDetails(shownIncome) }
-                                )
-                                SumRow(
-                                    label = stringResource(id = R.string.outcome),
-                                    value = shownOutcome,
-                                    onClick = { onOpenOutcomeDetails(shownOutcome) }
-                                )
+                                Column {
+                                    Text(text = "Saldo", style = MaterialTheme.typography.caption)
+                                    Text(
+                                        text = shownBalance,
+                                        style = MaterialTheme.typography.h5,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    SumColumn(
+                                        label = stringResource(id = R.string.income),
+                                        value = shownIncome,
+                                        color = incomeColor(),
+                                        onClick = { onOpenIncomeDetails(shownIncome) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SumColumn(
+                                        label = stringResource(id = R.string.outcome),
+                                        value = shownOutcome,
+                                        color = outcomeColor(),
+                                        onClick = { onOpenOutcomeDetails(shownOutcome) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
-                        }
-                    }
-
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = {
-                                    showIncomeDialog = true
-                                    incomeTypesKey += 1
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(text = stringResource(id = R.string.add_income))
-                            }
-                            Button(
-                                onClick = { showTransferDialog = true },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(text = stringResource(id = R.string.transfer_money))
-                            }
-                        }
-                    }
-
-                    item {
-                        Button(onClick = onOpenOutcomeRegister, modifier = Modifier.fillMaxWidth()) {
-                            Text(text = stringResource(id = R.string.add_invoice))
                         }
                     }
 
@@ -625,20 +652,20 @@ internal fun AccountDetailsScreen(
 }
 
 @Composable
-private fun SumRow(
+private fun SumColumn(
     label: String,
     value: String,
+    color: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        modifier = modifier
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 4.dp)
     ) {
-        Text(text = label, modifier = Modifier.weight(0.35f), style = MaterialTheme.typography.h6)
-        Text(text = value, modifier = Modifier.weight(0.65f), style = MaterialTheme.typography.h6)
+        Text(text = label, style = MaterialTheme.typography.caption)
+        Text(text = value, color = color, style = MaterialTheme.typography.subtitle1)
     }
 }
 
@@ -654,11 +681,7 @@ private fun AccountOperationCard(
 ) {
     val isOutcome = operation.type == "OUTCOME"
     val fallbackName = stringResource(id = if (isOutcome) R.string.operation_outcome else R.string.operation_income)
-    val amountColor = when {
-        isOutcome -> MaterialTheme.colors.error
-        MaterialTheme.colors.isLight -> Color(0xFF2E7D32)
-        else -> Color(0xFF81C784)
-    }
+    val amountColor = if (isOutcome) outcomeColor() else incomeColor()
     Card(
         modifier = Modifier
             .fillMaxWidth()

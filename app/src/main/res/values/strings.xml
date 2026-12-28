@@ -19,9 +19,9 @@
     <string name="transfer_money">Przesuń środki</string>
     <string name="previous_month">Poprzedni</string>
     <string name="next_month">Następny</string>
-    <string name="income">PRZYCHODY:</string>
+    <string name="income">Przychody</string>
     <string name="zero">0</string>
-    <string name="outcome">WYDATKI:</string>
+    <string name="outcome">Wydatki</string>
     <string name="create_outcome">Utwórz wydatek</string>
     <string name="save_outcome">Zapisz wydatek</string>
     <string name="zero_money_format">0.00</string>
@@ -238,4 +238,5 @@
     <string name="show_details">Pokaż szczegóły</string>
     <string name="hide_details">Ukryj szczegóły</string>
     <string name="deposit_net_at_maturity">Zysk netto na koniec</string>
+    <string name="add_action">Dodaj</string>
 </resources>

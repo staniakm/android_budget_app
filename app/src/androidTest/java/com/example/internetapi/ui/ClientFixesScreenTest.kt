@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.assertHasClickAction
 import java.util.concurrent.ConcurrentHashMap
 import java.time.LocalDate
 import androidx.compose.ui.test.isPopup
@@ -88,6 +90,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 private const val TIMEOUT = 5_000L
 private const val ACCOUNT_ID = 2
+private const val ACTIONS = "Dodaj"
+
+/** Opens the menu of the floating button of the account details and picks one action. */
+private fun ComposeContentTestRule.chooseAction(label: String) {
+    onNodeWithContentDescription(ACTIONS).performClick()
+    onNodeWithText(label).performClick()
+    waitForIdle()
+}
 
 /** Runs the accounts list on a fake API helper, so no server is contacted. */
 @RunWith(AndroidJUnit4::class)
@@ -100,6 +110,7 @@ class ClientFixesAccountScreenTest {
     private val accounts = ClientFixesAccounts()
     private val lifecycle = TestLifecycle()
     private val results = RecordingResultRegistry()
+    private val openedDetails = CopyOnWriteArrayList<Int>()
 
     @Before
     fun openScreen() {
@@ -115,7 +126,7 @@ class ClientFixesAccountScreenTest {
                 MaterialTheme {
                     AccountScreen(
                         viewModel = viewModel,
-                        onOpenDetails = {},
+                        onOpenDetails = { openedDetails += it.id },
                         onOpenEdit = { _, launcher -> launcher.launch(Intent()) }
                     )
                 }
@@ -137,6 +148,37 @@ class ClientFixesAccountScreenTest {
     }
 
     @Test
+    fun content_hasNoHeading() {
+        composeRule.onNodeWithText("Konta").assertDoesNotExist()
+    }
+
+    @Test
+    fun card_showsNameBalanceAndSumsAsSeparateTexts() {
+        listOf("Main", "Stan konta", money("100.00"), "Przychód: ${money("0")}", "Wydatki: ${money("0")}")
+            .forEach { composeRule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
+    }
+
+    @Test
+    fun editButton_isAnIconWhichDoesNotOpenTheDetails() {
+        val edit = context.getString(R.string.edit_account_btn_text)
+        composeRule.onNodeWithText(edit, useUnmergedTree = true).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(edit).assertHasClickAction().performClick()
+
+        composeRule.waitUntil(TIMEOUT) { results.launched.size == 1 }
+        assertEquals(emptyList<Int>(), openedDetails.toList())
+    }
+
+    @Test
+    fun cardTap_opensTheDetails() {
+        composeRule.onNodeWithText("Main").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ACCOUNT_ID), openedDetails.toList())
+        assertEquals(0, results.launched.size)
+    }
+
+    @Test
     fun resume_reloadsAccountsOnce() {
         val before = accounts.loads
 
@@ -147,7 +189,7 @@ class ClientFixesAccountScreenTest {
 
     @Test
     fun reloadAfterEdit_showsNewerServerValues() {
-        composeRule.onNodeWithText(context.getString(R.string.edit_account_btn_text)).performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.edit_account_btn_text)).performClick()
         composeRule.waitUntil(TIMEOUT) { results.launched.size == 1 }
         composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.STARTED) }
         accounts.accounts = listOf(account("Edited", "150.00"))
@@ -165,7 +207,8 @@ class ClientFixesAccountScreenTest {
         composeRule.pauseAndResume(lifecycle)
 
         composeRule.waitForText("Renamed later")
-        composeRule.onNodeWithText("Stan konta: ${money("175.00")}").assertExists()
+        composeRule.onNodeWithText("Stan konta", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(money("175.00"), useUnmergedTree = true).assertExists()
     }
 
     private fun account(name: String, amount: String) =
@@ -184,6 +227,7 @@ class ClientFixesAccountDetailsScreenTest {
     private val lifecycle = TestLifecycle()
     private val openedIncome = CopyOnWriteArrayList<String>()
     private val openedOutcome = CopyOnWriteArrayList<String>()
+    private val openedRegister = CopyOnWriteArrayList<Unit>()
 
     @Before
     fun prepare() {
@@ -256,7 +300,7 @@ class ClientFixesAccountDetailsScreenTest {
         assertSums("321.50", "45.25")
         accounts.accountsAfterIncome = serverAccounts("371.50", "45.25")
 
-        composeRule.onNodeWithText(context.getString(R.string.add_income)).performClick()
+        composeRule.chooseAction(context.getString(R.string.add_income))
         composeRule.waitForText("Salary")
         composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.label_value)))
             .performTextReplacement("50")
@@ -305,6 +349,116 @@ class ClientFixesAccountDetailsScreenTest {
         assertSums("321.50", "45.25")
     }
 
+    @Test
+    fun summary_showsTheBalanceOfTheMatchingAccount() {
+        openScreen()
+
+        composeRule.waitForText(money("100.00"))
+        composeRule.onNodeWithText("Saldo", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(money("100.00"), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(money("500.00")).assertDoesNotExist()
+    }
+
+    @Test
+    fun balance_isADashUntilLoaded() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        openScreen()
+        composeRule.onNodeWithText("Saldo", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("—", useUnmergedTree = true).assertExists()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(money("100.00"))
+        composeRule.onNodeWithText("—", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun balance_staysADashWithoutTheAccount() {
+        accounts.accounts = listOf(otherAccount())
+        openScreen()
+
+        composeRule.onNodeWithText("—", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(money("500.00")).assertDoesNotExist()
+    }
+
+    @Test
+    fun sums_areSideBySideBelowTheBalance() {
+        openScreen()
+        assertSums("321.50", "45.25")
+
+        fun bounds(text: String) =
+            composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val balance = bounds(money("100.00"))
+        val income = bounds(context.getString(R.string.income))
+        val outcome = bounds(context.getString(R.string.outcome))
+        val incomeValue = bounds(money("321.50"))
+        val outcomeValue = bounds(money("45.25"))
+        assertTrue(balance.bottom <= income.top)
+        assertEquals(income.top, outcome.top, 1f)
+        assertEquals(incomeValue.top, outcomeValue.top, 1f)
+        assertTrue(income.bottom <= incomeValue.top)
+        assertTrue(outcome.bottom <= outcomeValue.top)
+        assertTrue(maxOf(income.right, incomeValue.right) <= minOf(outcome.left, outcomeValue.left))
+    }
+
+    @Test
+    fun sumLabels_openTheirDetails() {
+        openScreen()
+        assertSums("321.50", "45.25")
+
+        composeRule.onNodeWithText(context.getString(R.string.income)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.outcome)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(money("321.50")), openedIncome.toList())
+        assertEquals(listOf(money("45.25")), openedOutcome.toList())
+    }
+
+    @Test
+    fun actions_areInAMenuOfTheFloatingButton() {
+        openScreen()
+        actionLabels().forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+
+        composeRule.onNodeWithContentDescription(ACTIONS).assertIsDisplayed().performClick()
+
+        actionLabels().forEach {
+            composeRule.onNode(hasText(it) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun addInvoiceAction_opensTheRegisterAndClosesTheMenu() {
+        openScreen()
+
+        composeRule.chooseAction(context.getString(R.string.add_invoice))
+
+        assertEquals(1, openedRegister.size)
+        actionLabels().forEach { composeRule.onNodeWithText(it).assertDoesNotExist() }
+    }
+
+    @Test
+    fun addIncomeAction_opensItsDialogAndClosesTheMenu() {
+        openScreen()
+
+        composeRule.chooseAction(context.getString(R.string.add_income))
+
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_add_account_income))
+        composeRule.onNode(isPopup()).assertDoesNotExist()
+    }
+
+    @Test
+    fun transferAction_opensItsDialogAndClosesTheMenu() {
+        openScreen()
+
+        composeRule.chooseAction(context.getString(R.string.transfer_money))
+
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_transfer_money))
+        composeRule.onNode(isPopup()).assertDoesNotExist()
+    }
+
+    private fun actionLabels() =
+        listOf(R.string.add_invoice, R.string.add_income, R.string.transfer_money).map { context.getString(it) }
+
     private fun openScreen() {
         val viewModel = AccountViewModel(AccountRepository(accounts))
         composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
@@ -321,7 +475,7 @@ class ClientFixesAccountDetailsScreenTest {
                         failedOperationsMessage = "Operations failed",
                         onOpenIncomeDetails = { openedIncome += it },
                         onOpenOutcomeDetails = { openedOutcome += it },
-                        onOpenOutcomeRegister = {},
+                        onOpenOutcomeRegister = { openedRegister += Unit },
                         onOpenInvoiceDetails = {},
                         logTag = "ClientFixesScreenTest",
                         onTransferMoney = { _, _ -> null },
@@ -530,7 +684,7 @@ class ClientFixesTransferDialogTest {
             }
         }
         composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
-        composeRule.onNodeWithText(context.getString(R.string.transfer_money)).performClick()
+        composeRule.chooseAction(context.getString(R.string.transfer_money))
         composeRule.waitForDialog(context.getString(R.string.dialog_title_transfer_money))
     }
 
@@ -631,7 +785,7 @@ class ClientFixesIncomeDialogTest {
             }
         }
         composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
-        composeRule.onNodeWithText(context.getString(R.string.add_income)).performClick()
+        composeRule.chooseAction(context.getString(R.string.add_income))
         composeRule.waitForText("Salary")
     }
 }
@@ -1136,6 +1290,7 @@ class ClientFixesAccountDetailsMonthTest {
         composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
 
         assertDashes()
+        assertBalanceShown()
         openBothDetails()
         assertEquals(listOf(DASH), openedIncome.toList())
         assertEquals(listOf(DASH), openedOutcome.toList())
@@ -1158,7 +1313,8 @@ class ClientFixesAccountDetailsMonthTest {
         previous()
         composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
 
-        assertDashes()
+        // The balance has not been loaded either.
+        assertDashes(count = 3)
         composeRule.onNodeWithText(INCOME_PLACEHOLDER).assertDoesNotExist()
         composeRule.onNodeWithText(OUTCOME_PLACEHOLDER).assertDoesNotExist()
     }
@@ -1174,6 +1330,7 @@ class ClientFixesAccountDetailsMonthTest {
         settle()
 
         assertDashes()
+        assertBalanceShown()
         openBothDetails()
         assertEquals(listOf(DASH), openedIncome.toList())
         assertEquals(listOf(DASH), openedOutcome.toList())
@@ -1190,6 +1347,7 @@ class ClientFixesAccountDetailsMonthTest {
         settle()
 
         assertDashes()
+        assertBalanceShown()
     }
 
     @Test
@@ -1315,9 +1473,13 @@ class ClientFixesAccountDetailsMonthTest {
         composeRule.waitForText(money(outcome(month)))
     }
 
-    private fun assertDashes() {
+    private fun assertBalanceShown() {
+        composeRule.onNodeWithText(money("100.00"), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    private fun assertDashes(count: Int = 2) {
         composeRule.waitForIdle()
-        assertEquals(2, composeRule.onAllNodesWithText(DASH).fetchSemanticsNodes().size)
+        assertEquals(count, composeRule.onAllNodesWithText(DASH, useUnmergedTree = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithText(money(income(0))).assertDoesNotExist()
         composeRule.onNodeWithText(money(outcome(0))).assertDoesNotExist()
     }

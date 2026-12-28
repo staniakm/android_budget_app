@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -23,6 +24,11 @@ class MutationFlowsInstrumentationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<AccountDetailsActivity>()
 
+    private fun chooseAction(label: String) {
+        composeRule.onNodeWithContentDescription("Dodaj").performClick()
+        composeRule.onNodeWithText(label).performClick()
+    }
+
     /** The title repeats the label of the button which opens the dialog. */
     private fun assertDialogShows(title: String) {
         composeRule.onNode(hasText(title) and hasAnyAncestor(isDialog())).assertIsDisplayed()
@@ -33,7 +39,7 @@ class MutationFlowsInstrumentationTest {
         val addIncomeLabel = composeRule.activity.getString(R.string.add_income)
         val addIncomeDialogTitle = composeRule.activity.getString(R.string.dialog_title_add_account_income)
 
-        composeRule.onNodeWithText(addIncomeLabel).performClick()
+        chooseAction(addIncomeLabel)
 
         assertDialogShows(addIncomeDialogTitle)
     }
@@ -43,7 +49,7 @@ class MutationFlowsInstrumentationTest {
         val transferMoneyLabel = composeRule.activity.getString(R.string.transfer_money)
         val transferMoneyDialogTitle = composeRule.activity.getString(R.string.dialog_title_transfer_money)
 
-        composeRule.onNodeWithText(transferMoneyLabel).performClick()
+        chooseAction(transferMoneyLabel)
 
         assertDialogShows(transferMoneyDialogTitle)
     }
@@ -55,7 +61,7 @@ class MutationFlowsInstrumentationTest {
         val valueLabel = composeRule.activity.getString(R.string.label_value)
         val descriptionLabel = composeRule.activity.getString(R.string.label_description)
 
-        composeRule.onNodeWithText(addIncomeLabel).performClick()
+        chooseAction(addIncomeLabel)
         assertDialogShows(addIncomeDialogTitle)
         composeRule.onNodeWithText(valueLabel).assertIsDisplayed()
         composeRule.onNodeWithText(descriptionLabel).assertIsDisplayed()
@@ -68,7 +74,7 @@ class MutationFlowsInstrumentationTest {
         val valueLabel = composeRule.activity.getString(R.string.label_value)
         val targetAccountLabel = composeRule.activity.getString(R.string.label_target_account)
 
-        composeRule.onNodeWithText(transferMoneyLabel).performClick()
+        chooseAction(transferMoneyLabel)
         assertDialogShows(transferMoneyDialogTitle)
         composeRule.onNodeWithText(valueLabel).assertIsDisplayed()
         composeRule.onNodeWithText(targetAccountLabel).assertIsDisplayed()

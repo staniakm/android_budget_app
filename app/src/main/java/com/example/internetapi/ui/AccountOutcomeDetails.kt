@@ -223,21 +223,20 @@ internal fun AccountOutcomeDetailsScreen(
 
                 item {
                     Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-                        Row(
+                        // The label is above the sum, so it does not wrap with a large system font.
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(12.dp)
                         ) {
                             Text(
                                 text = stringResource(id = R.string.outcome),
-                                modifier = Modifier.weight(0.35f),
-                                style = MaterialTheme.typography.h6
+                                style = MaterialTheme.typography.caption
                             )
                             Text(
                                 text = outcome,
-                                modifier = Modifier.weight(0.65f),
-                                style = MaterialTheme.typography.h6
+                                style = MaterialTheme.typography.h5,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }

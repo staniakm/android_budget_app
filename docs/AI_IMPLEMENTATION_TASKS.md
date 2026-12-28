@@ -702,3 +702,7 @@ Note: TASK-03 and TASK-05 can be moved depending on stabilization/testing priori
 ## TASK-35 Move the month switcher to account details
 
 Status: TESTING. The account list always shows the current month and resets the global month; account details has the month switcher.
+
+## TASK-36
+
+Status: TESTING. New account list and details layout, floating add button, sum headers that do not wrap with a large font; affected screen tests (79) pass and screens checked on the local API.
