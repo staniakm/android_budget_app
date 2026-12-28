@@ -1,0 +1,240 @@
+package com.example.internetapi.ui
+
+import android.view.WindowManager
+import androidx.compose.material.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.internetapi.api.BudgetApiHelper
+import com.example.internetapi.config.formatMoney
+import com.example.internetapi.global.MonthSelector
+import com.example.internetapi.models.Budget
+import com.example.internetapi.models.InvoiceDetails
+import com.example.internetapi.models.MonthBudget
+import com.example.internetapi.models.UpdateBudgetRequest
+import com.example.internetapi.models.UpdateBudgetResponse
+import com.example.internetapi.repository.BudgetRepository
+import com.example.internetapi.ui.viewModel.BudgetViewModel
+import kotlinx.coroutines.CompletableDeferred
+import okhttp3.ResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import retrofit2.Response
+import java.math.BigDecimal
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
+
+/** Runs the chart screen on a fake API helper, so no server is contacted. */
+@RunWith(AndroidJUnit4::class)
+class ChartScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val budgets = ChartBudgets()
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        budgets.items[0] = listOf(budget("Fuel", "75.00"), budget("Food", "125.00"), budget("Zero", "0.00"))
+        budgets.items[-1] = listOf(budget("Home", "300.00"), budget("Press", "10.00"))
+    }
+
+    @After
+    fun resetGlobals() {
+        MonthSelector.month = 0
+    }
+
+    @Test
+    fun totalAndLegend_showTheSlices() {
+        openScreen()
+
+        composeRule.waitForText("Food")
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(money("200.00"), useUnmergedTree = true).assertIsDisplayed()
+        assertLegendRow("Food", "125.00", "63%")
+        assertLegendRow("Fuel", "75.00", "38%")
+        assertTrue(top("Razem") < top("Food"))
+        assertTrue(top("Food") < top("Fuel"))
+        composeRule.onNodeWithText("Zero", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Następny").assertIsNotEnabled()
+        assertEquals(listOf(0), budgets.months.toList())
+    }
+
+    @Test
+    fun monthChange_showsOnlyTheNewMonth() {
+        openScreen()
+        composeRule.waitForText("Food")
+
+        previous()
+
+        composeRule.waitForText("Home")
+        assertLegendRow("Home", "300.00", "97%")
+        assertLegendRow("Reszta", "10.00", "3%")
+        composeRule.onNodeWithText(money("310.00"), useUnmergedTree = true).assertIsDisplayed()
+        assertFirstMonthGone()
+        assertEquals(listOf(0, -1), budgets.months.toList())
+    }
+
+    @Test
+    fun whileTheNewMonthLoads_theOldOneIsNotShown() {
+        openScreen()
+        composeRule.waitForText("Food")
+        budgets.gates[-1] = CompletableDeferred()
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { budgets.months.size == 2 }
+        composeRule.waitForIdle()
+
+        assertFirstMonthGone()
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+    }
+
+    @Test
+    fun failedMonthChange_showsTheMessageAndNotTheOldMonth() {
+        openScreen()
+        composeRule.waitForText("Food")
+        budgets.failing += -1
+
+        previous()
+
+        composeRule.waitForText(LOAD_ERROR)
+        assertFirstMonthGone()
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+    }
+
+    @Test
+    fun monthWithoutExpenses_saysSoWithoutATotal() {
+        budgets.items[0] = listOf(budget("Zero", "0.00"), budget("Return", "-5.00"))
+        openScreen()
+
+        composeRule.waitForText(EMPTY)
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(money("0"), useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Zero", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyMessage_waitsForTheLoad() {
+        budgets.items[0] = emptyList()
+        val gate = CompletableDeferred<Unit>().also { budgets.gates[0] = it }
+        openScreen()
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(EMPTY)
+    }
+
+    private fun openScreen() {
+        val viewModel = BudgetViewModel(BudgetRepository(budgets))
+        composeRule.setContent { MaterialTheme { ChartScreen(viewModel) } }
+        composeRule.waitUntil(TIMEOUT) { budgets.months.isNotEmpty() }
+    }
+
+    private fun previous() {
+        composeRule.onNodeWithContentDescription("Poprzedni").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun node(text: String) =
+        composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+
+    private fun top(text: String) = node(text).positionInRoot.y
+
+    private fun centre(text: String) = node(text).let { it.positionInRoot.y + it.size.height / 2f }
+
+    /** Category, amount and percent are separate texts of one row. */
+    private fun assertLegendRow(category: String, spent: String, percent: String) {
+        val limit = composeRule.density.density * 16
+        listOf(money(spent), percent).forEach {
+            assertTrue("$category and $it", abs(centre(category) - centre(it)) < limit)
+        }
+    }
+
+    private fun assertFirstMonthGone() {
+        listOf("Food", "Fuel", money("200.00"), money("125.00"), "63%").forEach {
+            assertEquals(it, 0, composeRule.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.waitForText(value: String) {
+        waitUntil(TIMEOUT) { onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun money(value: String) = formatMoney(BigDecimal(value))
+
+    private fun budget(category: String, spent: String) =
+        MonthBudget(category.hashCode(), category, BigDecimal(spent), BigDecimal.ZERO, 0)
+
+    private companion object {
+        const val TIMEOUT = 5_000L
+        const val EMPTY = "Brak wydatków w tym miesiącu"
+        const val LOAD_ERROR = "Nie udało się wczytać danych"
+    }
+}
+
+/** Launches the real activity, which only reads from the configured server. */
+@RunWith(AndroidJUnit4::class)
+class ChartActivityBarTest {
+
+    @Test
+    fun activity_hasTheActionBarAndIsNotFullscreen() {
+        ActivityScenario.launch(ChartActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val bar = activity.supportActionBar
+                assertTrue("No action bar", bar != null && bar.isShowing)
+                assertEquals("Wykresy", bar!!.title.toString())
+                assertEquals(0, activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            }
+        }
+    }
+}
+
+/** The month is read when a request is made, as the real helper does. */
+private class ChartBudgets : BudgetApiHelper {
+    val items = ConcurrentHashMap<Int, List<MonthBudget>>()
+    val gates = ConcurrentHashMap<Int, CompletableDeferred<Unit>>()
+    val failing: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    val months = CopyOnWriteArrayList<Int>()
+
+    override suspend fun getBudgets(): Response<Budget> {
+        val month = MonthSelector.month
+        months += month
+        gates[month]?.await()
+        if (month in failing) {
+            return Response.error(500, ResponseBody.create(null, """{"code":"INTERNAL_ERROR","message":"Down"}"""))
+        }
+        return Response.success(
+            Budget(
+                totalSpend = BigDecimal("9999.00"),
+                totalPlanned = BigDecimal.ZERO,
+                totalEarned = BigDecimal.ZERO,
+                budgets = items[month].orEmpty()
+            )
+        )
+    }
+
+    override suspend fun recalculateBudgets(): Response<Budget> = error("Not used by the chart")
+
+    override suspend fun updateBudget(updateBudgetRequest: UpdateBudgetRequest): Response<UpdateBudgetResponse> =
+        error("Not used by the chart")
+
+    override suspend fun getBudgetItems(budgetId: Int): Response<List<InvoiceDetails>> =
+        error("Not used by the chart")
+}

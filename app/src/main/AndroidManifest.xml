@@ -36,7 +36,7 @@
         <activity
             android:name=".ui.ChartActivity"
             android:exported="false"
-            android:theme="@style/Theme.InternetApi.NoActionBar" />
+            android:label="Wykresy" />
         <activity
             android:name=".ui.AccountIncomeDetails"
             android:exported="false"

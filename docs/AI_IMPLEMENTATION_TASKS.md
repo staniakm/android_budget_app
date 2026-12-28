@@ -726,3 +726,7 @@ Status: TESTING. Income and expense lists grouped by day with one-line rows; exp
 ## TASK-41
 
 Status: TESTING. Receipt header with shop, date and total; account name on the app bar; smaller month switcher; affected screen tests (96) pass, screens checked on the local API.
+
+## TASK-42
+
+Status: TESTING. Donut chart with total and a legend, normal action bar; JVM and 9 chart screen tests pass, checked on the local API.
