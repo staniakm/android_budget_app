@@ -710,3 +710,7 @@ Status: TESTING. New account list and details layout, floating add button, sum h
 ## TASK-37
 
 Status: TESTING. Navy palette for Compose and XML themes; theme test and JVM tests pass, light and dark checked.
+
+## TASK-38
+
+Status: TESTING. Menu and operation icons, Polish decimal comma in percentages; JVM tests and 204 affected screen tests pass (2 bond tests failed with an enlarged system font and pass at the default size).

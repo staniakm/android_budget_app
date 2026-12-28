@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Locale
 
 class DepositInputTest {
 
@@ -130,9 +131,26 @@ class DepositInputTest {
 
     @Test
     fun formatPercent_dropsTrailingZeros() {
-        assertEquals("5.25", formatPercent(BigDecimal("5.2500")).replace(',', '.'))
+        assertEquals("5,25", formatPercent(BigDecimal("5.2500")))
         assertEquals("100", formatPercent(BigDecimal("100.00")))
         assertNull(parseDecimal("1,2,3", 2))
+    }
+
+    @Test
+    fun formatPercent_usesACommaWhateverTheDefaultLocale() {
+        val defaultLocale = Locale.getDefault()
+        try {
+            listOf(Locale.US, Locale.UK, Locale("pl", "PL"), Locale.GERMANY).forEach {
+                Locale.setDefault(it)
+
+                assertEquals("$it", "5,25", formatPercent(BigDecimal("5.2500")))
+                assertEquals("$it", "0,0001", formatPercent(BigDecimal("0.0001")))
+                // No grouping separator.
+                assertEquals("$it", "1000,5", formatPercent(BigDecimal("1000.50")))
+            }
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
     }
 
     private fun assertInvalid(message: Int, form: DepositForm) {

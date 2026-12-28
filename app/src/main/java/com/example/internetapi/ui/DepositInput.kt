@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import androidx.annotation.StringRes
 import com.example.internetapi.R
 import com.example.internetapi.models.CloseDepositRequest
@@ -89,4 +91,5 @@ fun parseDecimal(text: String, maxDecimals: Int): BigDecimal? =
         ?.toBigDecimalOrNull()
         ?.takeIf { it.scale() <= maxDecimals }
 
-fun formatPercent(value: BigDecimal): String = DecimalFormat("0.####").format(value)
+fun formatPercent(value: BigDecimal): String =
+    DecimalFormat("0.####", DecimalFormatSymbols(Locale("pl", "PL"))).format(value)

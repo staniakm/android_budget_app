@@ -218,7 +218,7 @@ private fun ChartScreen(
                                     val pe = e as? PieEntry ?: return
                                     val label = pe.label
                                     val value = pe.y
-                                    infoText = "$label  -  $value%"
+                                    infoText = "$label  -  ${formatPercent(value.toString().toBigDecimal())}%"
                                     onValueSelected(label, value)
                                 }
 

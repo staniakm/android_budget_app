@@ -1,5 +1,13 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import java.math.BigDecimal
 import com.example.internetapi.config.formatMoney
 import com.example.internetapi.global.MonthSelector
@@ -141,18 +149,26 @@ internal fun MainScreen(
                 accountViewModel?.let { MenuSummary(it) }
 
                 val entries = listOf(
-                    "Konta" to AccountActivity::class.java,
-                    stringResource(id = R.string.start_menu_deposits) to DepositActivity::class.java,
-                    stringResource(id = R.string.start_menu_bonds) to BondActivity::class.java,
-                    "Budżet" to BudgetActivity::class.java,
-                    "Wykresy" to ChartActivity::class.java,
-                    "Media" to MediaActivity::class.java,
-                    "Zarządzanie" to CategoryActivity::class.java
+                    Triple("Konta", painterResource(R.drawable.ic_menu_accounts), AccountActivity::class.java),
+                    Triple(
+                        stringResource(id = R.string.start_menu_deposits),
+                        rememberVectorPainter(Icons.Filled.Lock),
+                        DepositActivity::class.java
+                    ),
+                    Triple(
+                        stringResource(id = R.string.start_menu_bonds),
+                        painterResource(R.drawable.ic_menu_bonds),
+                        BondActivity::class.java
+                    ),
+                    Triple("Budżet", painterResource(R.drawable.ic_menu_budget), BudgetActivity::class.java),
+                    Triple("Wykresy", painterResource(R.drawable.ic_menu_charts), ChartActivity::class.java),
+                    Triple("Media", painterResource(R.drawable.ic_menu_media), MediaActivity::class.java),
+                    Triple("Zarządzanie", rememberVectorPainter(Icons.Filled.Build), CategoryActivity::class.java)
                 )
                 entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { (title, screen) ->
-                            MenuCard(title = title, modifier = Modifier.weight(1f), contentPadding = 24.dp) {
+                        row.forEach { (title, icon, screen) ->
+                            MenuCard(title = title, icon = icon, modifier = Modifier.weight(1f)) {
                                 context.startActivity(Intent(context, screen))
                             }
                         }
@@ -225,7 +241,13 @@ private fun BottomSettingsBar(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MenuCard(title = "Ustawienia", contentPadding = 14.dp, onClick = onClick)
+            MenuCard(
+                title = "Ustawienia",
+                icon = rememberVectorPainter(Icons.Filled.Settings),
+                contentPadding = 14.dp,
+                horizontal = true,
+                onClick = onClick
+            )
         }
     }
 }
@@ -233,8 +255,10 @@ private fun BottomSettingsBar(
 @Composable
 private fun MenuCard(
     title: String,
+    icon: Painter,
     modifier: Modifier = Modifier,
     contentPadding: Dp = 16.dp,
+    horizontal: Boolean = false,
     onClick: () -> Unit
 ) {
     Card(
@@ -243,16 +267,26 @@ private fun MenuCard(
             .clickable(onClick = onClick),
         elevation = 6.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(contentPadding),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.h6
-            )
+        val content = @Composable {
+            // Decorative, the title names the tile.
+            Icon(painter = icon, contentDescription = null, tint = MaterialTheme.colors.primary)
+            Text(text = title, style = MaterialTheme.typography.subtitle1)
+        }
+        if (horizontal) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) { content() }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) { content() }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.FloatingActionButton
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
@@ -695,6 +697,12 @@ private fun AccountOperationCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Decorative, the sign of the amount says the same.
+            Icon(
+                imageVector = if (isOutcome) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = amountColor
+            )
             Text(
                 text = operation.name?.takeUnless { it.isBlank() } ?: fallbackName,
                 modifier = Modifier.weight(1f),
