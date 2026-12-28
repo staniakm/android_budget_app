@@ -698,3 +698,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 9. TASK-05
 
 Note: TASK-03 and TASK-05 can be moved depending on stabilization/testing priorities.
+
+## TASK-35 Move the month switcher to account details
+
+Status: TESTING. The account list always shows the current month and resets the global month; account details has the month switcher.

@@ -56,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.internetapi.R
 import com.example.internetapi.config.AccountHolder
-import com.example.internetapi.config.DateFormatter.yyyymm
 import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.AccountIncomeRequest
@@ -171,6 +170,8 @@ class AccountDetailsActivity : AppCompatActivity() {
     }
 }
 
+private const val NO_SUM = "—"
+
 @Composable
 internal fun AccountDetailsScreen(
     viewModel: AccountViewModel,
@@ -216,13 +217,17 @@ internal fun AccountDetailsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // Saved, because the global month is lost with the process.
+    var month by rememberSaveable(accountId) { mutableStateOf(MonthSelector.month) }
     val operationsLiveData = remember(accountId, refreshKey) {
+        MonthSelector.month = month
         if (accountId <= 0) null else viewModel.getOperations(accountId)
     }
     val operationsResource = observeResource(operationsLiveData)
 
     // The sums passed in are shown until the account is loaded, then the loaded ones stay.
     val accountsLiveData = remember(accountId, refreshKey) {
+        MonthSelector.month = month
         if (accountId <= 0) null else viewModel.getAccounts()
     }
     val accountsResource = observeResource(accountsLiveData)
@@ -238,6 +243,15 @@ internal fun AccountDetailsScreen(
             shownIncome = formatMoney(it.income)
             shownOutcome = formatMoney(it.expense)
         }
+    }
+
+    fun showMonth(offset: Int) {
+        month = offset
+        MonthSelector.month = offset
+        // The sums of another month must not stay on screen.
+        shownIncome = NO_SUM
+        shownOutcome = NO_SUM
+        refreshKey += 1
     }
 
     var showIncomeDialog by rememberSaveable(accountId) { mutableStateOf(false) }
@@ -306,9 +320,6 @@ internal fun AccountDetailsScreen(
         }
     }
 
-    val accountMonth = remember(accountName) {
-        "$accountName - ${LocalDate.now().plusMonths(MonthSelector.month.toLong()).format(yyyymm)}"
-    }
     val operations = operationsResource?.data ?: emptyList()
     // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.
     val operationsByDay = operations.groupBy { it.date }.toSortedMap(reverseOrder())
@@ -323,86 +334,94 @@ internal fun AccountDetailsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    Text(
-                        text = accountMonth,
-                        style = MaterialTheme.typography.h5,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                item {
-                    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SumRow(
-                                label = stringResource(id = R.string.income),
-                                value = shownIncome,
-                                onClick = { onOpenIncomeDetails(shownIncome) }
-                            )
-                            SumRow(
-                                label = stringResource(id = R.string.outcome),
-                                value = shownOutcome,
-                                onClick = { onOpenOutcomeDetails(shownOutcome) }
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                showIncomeDialog = true
-                                incomeTypesKey += 1
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(text = stringResource(id = R.string.add_income))
-                        }
-                        Button(
-                            onClick = { showTransferDialog = true },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(text = stringResource(id = R.string.transfer_money))
-                        }
-                    }
-                }
-
-                item {
-                    Button(onClick = onOpenOutcomeRegister, modifier = Modifier.fillMaxWidth()) {
-                        Text(text = stringResource(id = R.string.add_invoice))
-                    }
-                }
-
-                if (operationsResource?.status == Status.SUCCESS && operations.isEmpty()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                UnifiedMonthSwitcher(
+                    labels = monthSwitcherLabels(monthOffset = month),
+                    onPrevious = { showMonth(month - 1) },
+                    onCurrent = { if (month != 0) showMonth(0) },
+                    onNext = { if (month < 0) showMonth(month + 1) }
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     item {
-                        Text(text = stringResource(id = R.string.operations_empty))
-                    }
-                }
-
-                operationsByDay.forEach { (date, ofDay) ->
-                    item(key = "day-$date") {
-                        Text(text = formatDay(date), style = MaterialTheme.typography.subtitle2)
-                    }
-                    items(ofDay, key = { "${it.id}-${it.type}" }) { operation ->
-                        AccountOperationCard(
-                            operation = operation,
-                            onOpenInvoiceDetails = onOpenInvoiceDetails
+                        Text(
+                            text = accountName,
+                            style = MaterialTheme.typography.h5,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.fillMaxWidth()
                         )
+                    }
+
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SumRow(
+                                    label = stringResource(id = R.string.income),
+                                    value = shownIncome,
+                                    onClick = { onOpenIncomeDetails(shownIncome) }
+                                )
+                                SumRow(
+                                    label = stringResource(id = R.string.outcome),
+                                    value = shownOutcome,
+                                    onClick = { onOpenOutcomeDetails(shownOutcome) }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    showIncomeDialog = true
+                                    incomeTypesKey += 1
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(text = stringResource(id = R.string.add_income))
+                            }
+                            Button(
+                                onClick = { showTransferDialog = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(text = stringResource(id = R.string.transfer_money))
+                            }
+                        }
+                    }
+
+                    item {
+                        Button(onClick = onOpenOutcomeRegister, modifier = Modifier.fillMaxWidth()) {
+                            Text(text = stringResource(id = R.string.add_invoice))
+                        }
+                    }
+
+                    if (operationsResource?.status == Status.SUCCESS && operations.isEmpty()) {
+                        item {
+                            Text(text = stringResource(id = R.string.operations_empty))
+                        }
+                    }
+
+                    operationsByDay.forEach { (date, ofDay) ->
+                        item(key = "day-$date") {
+                            Text(text = formatDay(date), style = MaterialTheme.typography.subtitle2)
+                        }
+                        items(ofDay, key = { "${it.id}-${it.type}" }) { operation ->
+                            AccountOperationCard(
+                                operation = operation,
+                                onOpenInvoiceDetails = onOpenInvoiceDetails
+                            )
+                        }
                     }
                 }
             }

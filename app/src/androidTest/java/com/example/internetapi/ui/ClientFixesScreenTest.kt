@@ -1,5 +1,11 @@
 package com.example.internetapi.ui
 
+import java.util.concurrent.ConcurrentHashMap
+import java.time.LocalDate
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import android.app.Activity
 import android.content.Context
 import org.junit.Assert.assertTrue
@@ -438,8 +444,9 @@ class ClientFixesTransferDialogTest {
         tapTarget()
 
         composeRule.waitForText("Cash")
-        // The one left is the name of the source account at the top of the dialog.
-        assertEquals(1, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
+        // The two left are the heading of the screen and the name of the source account in the dialog.
+        composeRule.onNode(hasText("Main") and hasAnyAncestor(isPopup())).assertDoesNotExist()
+        assertEquals(2, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -978,6 +985,374 @@ class ClientFixesOperationsListTest {
     }
 }
 
+private val MONTH_NAMES = listOf(
+    "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+    "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"
+)
+
+private fun monthName(offset: Int): String {
+    val date = LocalDate.now().withDayOfMonth(1).plusMonths(offset.toLong())
+    return "${MONTH_NAMES[date.monthValue - 1]} ${date.year}"
+}
+
+/** The accounts list is always about the current month. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesAccountListMonthTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val accounts = ClientFixesAccounts()
+    private val lifecycle = TestLifecycle()
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        accounts.accounts = listOf(Account(ACCOUNT_ID, "Main", BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO))
+    }
+
+    @After
+    fun resetGlobals() {
+        MonthSelector.month = 0
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun list_hasNoMonthSwitcher() {
+        openScreen()
+
+        composeRule.onNodeWithContentDescription("Poprzedni").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Następny").assertDoesNotExist()
+        composeRule.onNodeWithText(monthName(0)).assertDoesNotExist()
+    }
+
+    @Test
+    fun entryAfterAnotherMonth_loadsTheCurrentOneOnce() {
+        MonthSelector.month = -3
+
+        openScreen()
+
+        assertEquals(listOf(0), accounts.loadMonths.toList())
+        assertEquals(0, MonthSelector.month)
+    }
+
+    @Test
+    fun resumeAfterAnotherMonth_loadsTheCurrentOneOnce() {
+        openScreen()
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.STARTED) }
+        composeRule.waitForIdle()
+
+        // As the account details do when another month is chosen there.
+        MonthSelector.month = -2
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.waitUntil(TIMEOUT) { accounts.loads == 2 }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(0, 0), accounts.loadMonths.toList())
+        assertEquals(0, MonthSelector.month)
+    }
+
+    private fun openScreen() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MaterialTheme { AccountScreen(viewModel = viewModel, onOpenDetails = {}, onOpenEdit = { _, _ -> }) }
+            }
+        }
+        composeRule.waitForText("Main")
+        composeRule.waitForIdle()
+    }
+}
+
+/** The month switcher of the account details. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesAccountDetailsMonthTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val accounts = ClientFixesAccounts()
+    private val lifecycle = TestLifecycle()
+    private val openedIncome = CopyOnWriteArrayList<String>()
+    private val openedOutcome = CopyOnWriteArrayList<String>()
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        accounts.accountsOfMonth = { month -> accountsOf(month) }
+    }
+
+    @After
+    fun resetGlobals() {
+        MonthSelector.month = 0
+    }
+
+    @Test
+    fun switcherIsAtTheTopAboveTheAccountName() {
+        openScreen()
+
+        val name = composeRule.onNodeWithText(monthName(0)).assertIsDisplayed().fetchSemanticsNode()
+        composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Następny").assertIsNotEnabled()
+        val heading = composeRule.onNodeWithText("Main").assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(name.boundsInRoot.bottom <= heading.boundsInRoot.top)
+        composeRule.onNodeWithText("Main - ", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun entry_loadsOperationsAndAccountsOnce() {
+        openScreen()
+        assertSums(0)
+
+        assertLoads(0)
+    }
+
+    @Test
+    fun eachMonthChange_reloadsBothOnceForThatMonth() {
+        openScreen()
+        assertSums(0)
+
+        previous()
+        assertMonthShown(-1)
+        previous()
+        assertMonthShown(-2)
+        composeRule.onNodeWithContentDescription("Następny").assertIsEnabled().performClick()
+        assertMonthShown(-1)
+        composeRule.onNodeWithText(monthName(-1)).performClick()
+        assertMonthShown(0)
+
+        composeRule.onNodeWithContentDescription("Następny").assertIsNotEnabled()
+        assertLoads(0, -1, -2, -1, 0)
+    }
+
+    @Test
+    fun whileTheNewMonthLoads_sumsAreDashesAndAreWhatDetailsReceive() {
+        openScreen()
+        assertSums(0)
+        val gate = CompletableDeferred<Unit>().also { accounts.gatesOfMonths[-1] = it }
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
+
+        assertDashes()
+        openBothDetails()
+        assertEquals(listOf(DASH), openedIncome.toList())
+        assertEquals(listOf(DASH), openedOutcome.toList())
+
+        gate.complete(Unit)
+
+        assertSums(-1)
+        openBothDetails()
+        assertEquals(listOf(DASH, money(income(-1))), openedIncome.toList())
+        assertEquals(listOf(DASH, money(outcome(-1))), openedOutcome.toList())
+    }
+
+    @Test
+    fun monthChangeBeforeTheFirstLoad_replacesThePlaceholdersWithDashes() {
+        accounts.gatesOfMonths[0] = CompletableDeferred()
+        accounts.gatesOfMonths[-1] = CompletableDeferred()
+        openScreen()
+        composeRule.onNodeWithText(INCOME_PLACEHOLDER).assertExists()
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
+
+        assertDashes()
+        composeRule.onNodeWithText(INCOME_PLACEHOLDER).assertDoesNotExist()
+        composeRule.onNodeWithText(OUTCOME_PLACEHOLDER).assertDoesNotExist()
+    }
+
+    @Test
+    fun failedLoadOfTheNewMonth_keepsDashes() {
+        openScreen()
+        assertSums(0)
+        accounts.failingMonths += -1
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
+        settle()
+
+        assertDashes()
+        openBothDetails()
+        assertEquals(listOf(DASH), openedIncome.toList())
+        assertEquals(listOf(DASH), openedOutcome.toList())
+    }
+
+    @Test
+    fun newMonthWithoutTheAccount_keepsDashes() {
+        accounts.accountsOfMonth = { month -> accountsOf(month).filter { month == 0 || it.id != ACCOUNT_ID } }
+        openScreen()
+        assertSums(0)
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
+        settle()
+
+        assertDashes()
+    }
+
+    @Test
+    fun lateResultOfALeftMonth_isNotShown() {
+        openScreen()
+        assertSums(0)
+        val late = CompletableDeferred<Unit>().also { accounts.gatesOfMonths[-1] = it }
+
+        previous()
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 2 }
+        previous()
+        assertSums(-2)
+
+        late.complete(Unit)
+        settle()
+
+        assertSums(-2)
+        composeRule.onNodeWithText(money(income(-1))).assertDoesNotExist()
+    }
+
+    @Test
+    fun resume_keepsTheChosenMonth() {
+        openScreen()
+        previous()
+        assertMonthShown(-1)
+
+        composeRule.pauseAndResume(lifecycle)
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 3 }
+
+        assertMonthShown(-1)
+        assertLoads(0, -1, -1)
+    }
+
+    @Test
+    fun failedResume_keepsTheSumsOfTheChosenMonth() {
+        openScreen()
+        previous()
+        assertSums(-1)
+
+        accounts.failingMonths += -1
+        composeRule.pauseAndResume(lifecycle)
+        composeRule.waitUntil(TIMEOUT) { accounts.loadMonths.size == 3 }
+        settle()
+
+        assertSums(-1)
+    }
+
+    @Test
+    fun recreation_keepsTheChosenMonth() {
+        val restorationTester = StateRestorationTester(composeRule)
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        restorationTester.setContent(screen())
+        previous()
+        previous()
+        assertMonthShown(-2)
+        val loads = accounts.loadMonths.size
+        val operationLoads = accounts.operationLoads
+
+        // A new process starts with the current month.
+        MonthSelector.month = 0
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitUntil(TIMEOUT) {
+            accounts.loadMonths.size > loads && accounts.operationLoads > operationLoads
+        }
+
+        assertMonthShown(-2)
+        assertEquals(-2, accounts.loadMonths.last())
+        assertEquals(-2, accounts.operationMonths.last())
+    }
+
+    private fun screen(): @Composable () -> Unit {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        return {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MaterialTheme {
+                    AccountDetailsScreen(
+                        viewModel = viewModel,
+                        accountId = ACCOUNT_ID,
+                        accountName = "Main",
+                        incomeSum = INCOME_PLACEHOLDER,
+                        outcomeSum = OUTCOME_PLACEHOLDER,
+                        failedIncomeTypeMessage = "Income types failed",
+                        failedOperationsMessage = "Operations failed",
+                        onOpenIncomeDetails = { openedIncome += it },
+                        onOpenOutcomeDetails = { openedOutcome += it },
+                        onOpenOutcomeRegister = {},
+                        onOpenInvoiceDetails = {},
+                        logTag = "ClientFixesScreenTest",
+                        onTransferMoney = { _, _ -> null },
+                        onAddIncome = { _, _, _ -> null }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openScreen() {
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.setContent(screen())
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 && accounts.loads > 0 }
+        composeRule.waitForIdle()
+    }
+
+    private fun previous() {
+        composeRule.onNodeWithContentDescription("Poprzedni").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun settle() {
+        composeRule.waitForIdle()
+        Thread.sleep(300)
+        composeRule.waitForIdle()
+    }
+
+    private fun assertMonthShown(month: Int) {
+        composeRule.onNodeWithText(monthName(month)).assertIsDisplayed()
+        assertSums(month)
+        assertEquals(month, MonthSelector.month)
+    }
+
+    private fun assertSums(month: Int) {
+        composeRule.waitForText(money(income(month)))
+        composeRule.waitForText(money(outcome(month)))
+    }
+
+    private fun assertDashes() {
+        composeRule.waitForIdle()
+        assertEquals(2, composeRule.onAllNodesWithText(DASH).fetchSemanticsNodes().size)
+        composeRule.onNodeWithText(money(income(0))).assertDoesNotExist()
+        composeRule.onNodeWithText(money(outcome(0))).assertDoesNotExist()
+    }
+
+    private fun openBothDetails() {
+        composeRule.onNodeWithText(context.getString(R.string.income)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.outcome)).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun assertLoads(vararg months: Int) {
+        composeRule.waitForIdle()
+        assertEquals(months.toList(), accounts.loadMonths.toList())
+        assertEquals(months.toList(), accounts.operationMonths.toList())
+    }
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** Different for each month, so values of another month are visible. */
+    private fun income(month: Int) = "${1000 - month}.00"
+
+    private fun outcome(month: Int) = "${500 - month}.00"
+
+    private fun accountsOf(month: Int) = listOf(
+        Account(7, "Savings", BigDecimal("500.00"), BigDecimal("777.00"), BigDecimal("888.00")),
+        Account(ACCOUNT_ID, "Main", BigDecimal("100.00"), BigDecimal(outcome(month)), BigDecimal(income(month)))
+    )
+
+    private companion object {
+        const val DASH = "—"
+        const val INCOME_PLACEHOLDER = "income placeholder"
+        const val OUTCOME_PLACEHOLDER = "outcome placeholder"
+    }
+}
+
 /** Runs the budget screen on a fake API helper, so no server is contacted. */
 @RunWith(AndroidJUnit4::class)
 class ClientFixesBudgetScreenTest {
@@ -1209,10 +1584,23 @@ private class ClientFixesAccounts : AccountApiHelper {
     @Volatile var gate: CompletableDeferred<Unit>? = null
     val addedIncome = CopyOnWriteArrayList<AccountIncomeRequest>()
 
+    /** The selected month is read when a request is made, as the real helper does. */
+    val loadMonths = CopyOnWriteArrayList<Int>()
+    val operationMonths = CopyOnWriteArrayList<Int>()
+
+    /** Replaces the accounts, per month offset. */
+    @Volatile var accountsOfMonth: ((Int) -> List<Account>)? = null
+    val failingMonths: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+    val gatesOfMonths = ConcurrentHashMap<Int, CompletableDeferred<Unit>>()
+
     override suspend fun getAccounts(): Response<List<Account>> {
+        val month = MonthSelector.month
         loads += 1
+        loadMonths += month
         gate?.await()
-        return if (failure) serverError() else Response.success(accounts)
+        gatesOfMonths[month]?.await()
+        if (failure || month in failingMonths) return serverError()
+        return Response.success(accountsOfMonth?.invoke(month) ?: accounts)
     }
 
     /** The operations of the account; null stands for one outcome of the asked account. */
@@ -1223,6 +1611,7 @@ private class ClientFixesAccounts : AccountApiHelper {
     @Volatile var operationsGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getAccountOperations(accountId: Int): Response<List<AccountOperation>> {
+        operationMonths += MonthSelector.month
         operationLoads += 1
         operationsGate?.await()
         if (operationsFailure) return serverError()

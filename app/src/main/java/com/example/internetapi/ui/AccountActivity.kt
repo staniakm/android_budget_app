@@ -105,7 +105,11 @@ internal fun AccountScreen(
 
     var refreshKey by rememberSaveable { mutableStateOf(0) }
 
-    val accountsLiveData = remember(refreshKey) { viewModel.getAccounts() }
+    // The list always shows the current month; other months are browsed in the account details.
+    val accountsLiveData = remember(refreshKey) {
+        MonthSelector.current()
+        viewModel.getAccounts()
+    }
     val accountsResource = observeResource(accountsLiveData)
 
     fun showMessage(message: String) {
@@ -149,24 +153,6 @@ internal fun AccountScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            UnifiedMonthSwitcher(
-                labels = monthSwitcherLabels(monthOffset = MonthSelector.month),
-                onPrevious = {
-                    MonthSelector.previous()
-                    refreshKey += 1
-                },
-                onCurrent = {
-                    MonthSelector.current()
-                    refreshKey += 1
-                },
-                onNext = {
-                    if (MonthSelector.month < 0) {
-                        MonthSelector.next()
-                        refreshKey += 1
-                    }
-                }
-            )
-
             val rawItems = accountsResource?.data ?: emptyList()
             val items = rawItems
                 .sortedBy { it.name }
