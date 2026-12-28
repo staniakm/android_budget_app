@@ -1,6 +1,5 @@
 package com.example.internetapi.ui
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -43,11 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.example.internetapi.config.AccountHolder
 import com.example.internetapi.config.MoneyFormatter
-import com.example.internetapi.functions.getSerializableExtraCompat
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.Status
-import com.example.internetapi.models.UpdateAccountResponse
 import com.example.internetapi.ui.viewModel.AccountViewModel
 import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
@@ -96,7 +93,7 @@ private object AccountDefaults {
 }
 
 @Composable
-private fun AccountScreen(
+internal fun AccountScreen(
     viewModel: AccountViewModel,
     onOpenDetails: (Account) -> Unit,
     onOpenEdit: (Account, androidx.activity.result.ActivityResultLauncher<Intent>) -> Unit
@@ -106,7 +103,6 @@ private fun AccountScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var refreshKey by rememberSaveable { mutableStateOf(0) }
-    var overrides by remember { mutableStateOf<Map<Int, UpdateAccountResponse>>(emptyMap()) }
 
     val accountsLiveData = remember(refreshKey) { viewModel.getAccounts() }
     val accountsResource = observeResource(accountsLiveData)
@@ -115,16 +111,10 @@ private fun AccountScreen(
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
     }
 
+    // Nothing to read from the result: the list is reloaded on resume.
     val editLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val updated = result.data?.getSerializableExtraCompat("result", UpdateAccountResponse::class.java)
-            if (updated != null) {
-                overrides = overrides + (updated.id.toInt() to updated)
-            }
-        }
-    }
+    ) { }
 
     LaunchedEffect(accountsResource?.status) {
         when (accountsResource?.status) {
@@ -141,9 +131,11 @@ private fun AccountScreen(
 
     // Mimic previous behavior: reload when screen is resumed.
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        var initialResume = true
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                refreshKey += 1
+                if (!initialResume) refreshKey += 1
+                initialResume = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -176,11 +168,6 @@ private fun AccountScreen(
 
             val rawItems = accountsResource?.data ?: emptyList()
             val items = rawItems
-                .map { acc ->
-                    overrides[acc.id]?.let { upd ->
-                        acc.copy(name = upd.name, moneyAmount = upd.amount)
-                    } ?: acc
-                }
                 .sortedBy { it.name }
 
             BoxedBody(

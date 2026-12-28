@@ -24,7 +24,7 @@ object AppModule {
     @Provides
     fun provideOkHttpClient() = if (BuildConfig.DEBUG) {
         val loginInterceptor = HttpLoggingInterceptor()
-        loginInterceptor.setLevel(HttpLoggingInterceptor.Level.BODY)
+        loginInterceptor.setLevel(HttpLoggingInterceptor.Level.BASIC)
         OkHttpClient.Builder()
             .addInterceptor(loginInterceptor)
             .build()

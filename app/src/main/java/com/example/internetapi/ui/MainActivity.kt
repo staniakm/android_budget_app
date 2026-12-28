@@ -35,7 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.R
-import com.example.internetapi.constant.Constant
+import com.example.internetapi.config.applyStoredHostAddress
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LiveData
@@ -60,16 +60,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun shouldLoadMenu(): Boolean {
-        val preferences = getSharedPreferences("accountSharedPreferences", MODE_PRIVATE)
-        val normalized = Constant.normalizeBaseUrl(preferences.getString("hostAddress", ""))
-        return if (normalized != null) {
-            Constant.BASE_URL = normalized
-            true
-        } else {
-            false
-        }
-    }
+    private fun shouldLoadMenu(): Boolean = applyStoredHostAddress(this)
 }
 
 @Composable

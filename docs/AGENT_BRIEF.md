@@ -27,6 +27,15 @@ Safe classes (fake API helpers, no server): the four above. `DepositScreenLoadTe
 
 ## Real UI: set the server before the first launch
 
+A crash or process death can restart the app on the default (production) address. Cut the emulator off from all networks and reach the local API through adb:
+
+```bash
+$A shell cmd connectivity airplane-mode enable; $A shell svc wifi disable; $A shell svc data disable
+$A reverse tcp:8080 tcp:8080
+```
+
+Then use `http://127.0.0.1:8080/api/` below, and before launching check from the device shell that `192.168.0.11:8080` is unreachable. Restore the network and remove the reverse at the end.
+
 After install, before launching:
 
 ```bash

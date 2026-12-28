@@ -1,0 +1,1100 @@
+package com.example.internetapi.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.internetapi.R
+import com.example.internetapi.ui.viewModel.InvoiceViewModel
+import com.example.internetapi.repository.InvoiceRepository
+import com.example.internetapi.models.UpdateInvoiceAccountRequest
+import com.example.internetapi.models.NewInvoiceRequest
+import com.example.internetapi.models.CreateInvoiceResponse
+import com.example.internetapi.api.InvoiceApiHelper
+import com.example.internetapi.api.AccountApiHelper
+import com.example.internetapi.api.BudgetApiHelper
+import com.example.internetapi.config.AccountHolder
+import com.example.internetapi.config.MoneyFormatter
+import com.example.internetapi.global.MonthSelector
+import com.example.internetapi.models.Account
+import com.example.internetapi.models.AccountIncome
+import com.example.internetapi.models.AccountIncomeRequest
+import com.example.internetapi.models.AccountInvoice
+import com.example.internetapi.models.AccountOperation
+import com.example.internetapi.models.Budget
+import com.example.internetapi.models.IncomeType
+import com.example.internetapi.models.InvoiceDetails
+import com.example.internetapi.models.MonthBudget
+import com.example.internetapi.models.TransferMoneyRequest
+import com.example.internetapi.models.UpdateAccountRequest
+import com.example.internetapi.models.UpdateAccountResponse
+import com.example.internetapi.models.UpdateBudgetRequest
+import com.example.internetapi.models.UpdateBudgetResponse
+import com.example.internetapi.repository.AccountRepository
+import com.example.internetapi.repository.BudgetRepository
+import com.example.internetapi.ui.viewModel.AccountViewModel
+import com.example.internetapi.ui.viewModel.BudgetViewModel
+import kotlinx.coroutines.CompletableDeferred
+import okhttp3.ResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import retrofit2.Response
+import java.math.BigDecimal
+import java.util.concurrent.CopyOnWriteArrayList
+
+private const val TIMEOUT = 5_000L
+private const val ACCOUNT_ID = 2
+
+/** Runs the accounts list on a fake API helper, so no server is contacted. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesAccountScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val accounts = ClientFixesAccounts()
+    private val lifecycle = TestLifecycle()
+    private val results = RecordingResultRegistry()
+
+    @Before
+    fun openScreen() {
+        MonthSelector.month = 0
+        accounts.accounts = listOf(account("Main", "100.00"))
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycle,
+                LocalActivityResultRegistryOwner provides results
+            ) {
+                MaterialTheme {
+                    AccountScreen(
+                        viewModel = viewModel,
+                        onOpenDetails = {},
+                        onOpenEdit = { _, launcher -> launcher.launch(Intent()) }
+                    )
+                }
+            }
+        }
+        composeRule.waitForText("Main")
+        composeRule.waitForIdle()
+    }
+
+    @After
+    fun resetGlobals() {
+        MonthSelector.month = 0
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun entry_loadsAccountsOnce() {
+        assertEquals(1, accounts.loads)
+    }
+
+    @Test
+    fun resume_reloadsAccountsOnce() {
+        val before = accounts.loads
+
+        composeRule.pauseAndResume(lifecycle)
+
+        assertEquals(before + 1, accounts.loads)
+    }
+
+    @Test
+    fun reloadAfterEdit_showsNewerServerValues() {
+        composeRule.onNodeWithText("Edit").performClick()
+        composeRule.waitUntil(TIMEOUT) { results.launched.size == 1 }
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.STARTED) }
+        accounts.accounts = listOf(account("Edited", "150.00"))
+        composeRule.runOnUiThread {
+            val data = Intent().putExtra(
+                "result",
+                UpdateAccountResponse(ACCOUNT_ID.toLong(), "Edited", BigDecimal("150.00"))
+            )
+            results.dispatchResult(results.launched.single(), Activity.RESULT_OK, data)
+            lifecycle.move(Lifecycle.State.RESUMED)
+        }
+        composeRule.waitForText("Edited")
+
+        accounts.accounts = listOf(account("Renamed later", "175.00"))
+        composeRule.pauseAndResume(lifecycle)
+
+        composeRule.waitForText("Renamed later")
+        composeRule.onNodeWithText("Stan konta: ${money("175.00")}").assertExists()
+    }
+
+    private fun account(name: String, amount: String) =
+        Account(ACCOUNT_ID, name, BigDecimal(amount), BigDecimal.ZERO, BigDecimal.ZERO)
+}
+
+/** Runs the account details on a fake API helper, so no server is contacted. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesAccountDetailsScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val lifecycle = TestLifecycle()
+    private val openedIncome = CopyOnWriteArrayList<String>()
+    private val openedOutcome = CopyOnWriteArrayList<String>()
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        accounts.accounts = serverAccounts("321.50", "45.25")
+    }
+
+    @After
+    fun resetGlobals() {
+        MonthSelector.month = 0
+    }
+
+    @Test
+    fun entry_loadsOperationsOnce() {
+        openScreen()
+
+        assertEquals(1, accounts.operationLoads)
+    }
+
+    @Test
+    fun resume_reloadsOperationsOnce() {
+        openScreen()
+        val before = accounts.operationLoads
+
+        composeRule.pauseAndResume(lifecycle)
+
+        assertEquals(before + 1, accounts.operationLoads)
+    }
+
+    @Test
+    fun sums_comeFromTheMatchingAccountAndArePassedToDetails() {
+        openScreen()
+
+        assertSums("321.50", "45.25")
+        composeRule.onNodeWithText(money("321.50")).performClick()
+        composeRule.onNodeWithText(money("45.25")).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(money("321.50")), openedIncome.toList())
+        assertEquals(listOf(money("45.25")), openedOutcome.toList())
+    }
+
+    @Test
+    fun sums_showPlaceholdersUntilAccountsLoad() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        openScreen()
+        assertPlaceholders()
+        composeRule.onNodeWithText(INCOME_PLACEHOLDER).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(INCOME_PLACEHOLDER), openedIncome.toList())
+
+        gate.complete(Unit)
+
+        assertSums("321.50", "45.25")
+    }
+
+    @Test
+    fun sums_updateAfterResume() {
+        openScreen()
+        assertSums("321.50", "45.25")
+
+        accounts.accounts = serverAccounts("400.00", "60.00")
+        composeRule.pauseAndResume(lifecycle)
+
+        assertSums("400.00", "60.00")
+    }
+
+    @Test
+    fun sums_updateAfterAddingIncome() {
+        openScreen()
+        assertSums("321.50", "45.25")
+        accounts.accountsAfterIncome = serverAccounts("371.50", "45.25")
+
+        composeRule.onNodeWithText(context.getString(R.string.add_income)).performClick()
+        composeRule.waitForText("Salary")
+        composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.label_value)))
+            .performTextReplacement("50")
+        composeRule.onNodeWithText(context.getString(R.string.ok))
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        composeRule.waitUntil(TIMEOUT) { accounts.addedIncome.size == 1 }
+        assertSums("371.50", "45.25")
+    }
+
+    @Test
+    fun accountsFailure_keepsPlaceholders() {
+        accounts.failure = true
+        openScreen()
+
+        assertPlaceholders()
+    }
+
+    @Test
+    fun missingAccount_keepsPlaceholders() {
+        accounts.accounts = listOf(otherAccount())
+        openScreen()
+
+        assertPlaceholders()
+    }
+
+    @Test
+    fun failedReload_keepsLastLoadedSums() {
+        openScreen()
+        assertSums("321.50", "45.25")
+
+        accounts.failure = true
+        composeRule.pauseAndResume(lifecycle)
+
+        assertSums("321.50", "45.25")
+    }
+
+    @Test
+    fun reloadWithoutTheAccount_keepsLastLoadedSums() {
+        openScreen()
+        assertSums("321.50", "45.25")
+
+        accounts.accounts = listOf(otherAccount())
+        composeRule.pauseAndResume(lifecycle)
+
+        assertSums("321.50", "45.25")
+    }
+
+    private fun openScreen() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MaterialTheme {
+                    AccountDetailsScreen(
+                        viewModel = viewModel,
+                        accountId = ACCOUNT_ID,
+                        accountName = "Main",
+                        incomeSum = INCOME_PLACEHOLDER,
+                        outcomeSum = OUTCOME_PLACEHOLDER,
+                        failedIncomeTypeMessage = "Income types failed",
+                        failedOperationsMessage = "Operations failed",
+                        onOpenIncomeDetails = { openedIncome += it },
+                        onOpenOutcomeDetails = { openedOutcome += it },
+                        onOpenOutcomeRegister = {},
+                        onOpenInvoiceDetails = {},
+                        logTag = "ClientFixesScreenTest",
+                        onTransferMoney = { _, _ -> null },
+                        onAddIncome = { value, date, description ->
+                            viewModel.addIncome(
+                                AccountIncomeRequest(ACCOUNT_ID, value, date.toString(), description)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+        composeRule.waitForText("2026-01-15")
+        composeRule.waitForIdle()
+    }
+
+    private fun assertSums(income: String, outcome: String) {
+        composeRule.waitForText(money(income))
+        composeRule.waitForText(money(outcome))
+    }
+
+    private fun assertPlaceholders() {
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(INCOME_PLACEHOLDER).assertExists()
+        composeRule.onNodeWithText(OUTCOME_PLACEHOLDER).assertExists()
+    }
+
+    /** The other account comes first, so taking any account but the matching one is visible. */
+    private fun serverAccounts(income: String, outcome: String) = listOf(
+        otherAccount(),
+        Account(ACCOUNT_ID, "Main", BigDecimal("100.00"), BigDecimal(outcome), BigDecimal(income))
+    )
+
+    private fun otherAccount() =
+        Account(7, "Savings", BigDecimal("500.00"), BigDecimal("777.00"), BigDecimal("888.00"))
+
+    private companion object {
+        const val INCOME_PLACEHOLDER = "income placeholder"
+        const val OUTCOME_PLACEHOLDER = "outcome placeholder"
+    }
+}
+
+/** The transfer dialog of the account details, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesTransferDialogTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val lifecycle = TestLifecycle()
+
+    private val main = account(ACCOUNT_ID, "Main")
+    private val savings = account(7, "Savings")
+    private val cash = account(9, "Cash")
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        AccountHolder.accounts = mutableListOf()
+        accounts.accounts = listOf(main, savings, cash)
+    }
+
+    @After
+    fun resetGlobals() {
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun preselectsTheFirstOtherLoadedAccount() {
+        hold(main, cash, savings)
+        openDialog()
+
+        assertTarget("Savings")
+        confirm()
+
+        assertSentTo(7)
+    }
+
+    @Test
+    fun emptyAccountHolder_stillPreselectsAnAccount() {
+        openDialog()
+
+        assertTarget("Savings")
+        confirm()
+
+        assertSentTo(7)
+    }
+
+    @Test
+    fun accountsStillLoading_offerTheHeldOnesThenTheLoadedOnes() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        hold(main, account(11, "Held"))
+        openDialog()
+        assertTarget("Held")
+
+        gate.complete(Unit)
+
+        composeRule.waitUntil(TIMEOUT) { targetShows("Savings") }
+    }
+
+    @Test
+    fun accountsFailedToLoad_offerTheHeldOnes() {
+        accounts.failure = true
+        hold(main, savings)
+        openDialog()
+
+        assertTarget("Savings")
+        confirm()
+
+        assertSentTo(7)
+    }
+
+    @Test
+    fun tapInTheMiddleOfTheTarget_opensTheListWithoutTheSource() {
+        hold(main, savings, cash)
+        openDialog()
+
+        tapTarget()
+
+        composeRule.waitForText("Cash")
+        // The one left is the name of the source account at the top of the dialog.
+        assertEquals(1, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun chosenAccount_isSent() {
+        hold(main, savings, cash)
+        openDialog()
+
+        choose("Cash")
+        assertTarget("Cash")
+        confirm()
+
+        assertSentTo(9)
+    }
+
+    @Test
+    fun chosenAccount_staysWhenAccountsReload() {
+        hold(main, savings, cash)
+        openDialog()
+        choose("Cash")
+        val loads = accounts.loads
+
+        accounts.accounts = listOf(main, account(12, "New"), savings, cash)
+        composeRule.pauseAndResume(lifecycle)
+        composeRule.waitUntil(TIMEOUT) { accounts.loads > loads }
+        composeRule.waitForIdle()
+
+        assertTarget("Cash")
+        confirm()
+        assertSentTo(9)
+    }
+
+    @Test
+    fun noOtherAccount_showsMessageAndSendsNothing() {
+        accounts.accounts = listOf(main)
+        hold(main, account(11, "Removed"))
+        openDialog()
+
+        confirm()
+
+        composeRule.waitForText(context.getString(R.string.error_no_target_account_selected))
+        assertEquals(emptyList<TransferMoneyRequest>(), accounts.transfers.toList())
+    }
+
+    private fun account(id: Int, name: String) =
+        Account(id, name, BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO)
+
+    private fun hold(vararg held: Account) {
+        AccountHolder.accounts = held.map { it.toSimpleAccount() }.toMutableList()
+    }
+
+    private fun openDialog() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                MaterialTheme {
+                    AccountDetailsScreen(
+                        viewModel = viewModel,
+                        accountId = ACCOUNT_ID,
+                        accountName = "Main",
+                        incomeSum = "0",
+                        outcomeSum = "0",
+                        failedIncomeTypeMessage = "Income types failed",
+                        failedOperationsMessage = "Operations failed",
+                        onOpenIncomeDetails = {},
+                        onOpenOutcomeDetails = {},
+                        onOpenOutcomeRegister = {},
+                        onOpenInvoiceDetails = {},
+                        logTag = "ClientFixesScreenTest",
+                        // The same guard as in the activity.
+                        onTransferMoney = { value, target ->
+                            if (value > BigDecimal.ZERO && target != ACCOUNT_ID) {
+                                viewModel.transferMoney(TransferMoneyRequest(ACCOUNT_ID, value, target))
+                            } else {
+                                null
+                            }
+                        },
+                        onAddIncome = { _, _, _ -> null }
+                    )
+                }
+            }
+        }
+        composeRule.waitForText("2026-01-15")
+        composeRule.onNodeWithText(context.getString(R.string.transfer_money)).performClick()
+        composeRule.waitForText(context.getString(R.string.dialog_title_transfer_money))
+    }
+
+    private fun target() = composeRule.onNode(
+        hasText(context.getString(R.string.label_target_account)) and hasAnyAncestor(isDialog())
+    )
+
+    private fun targetShows(name: String) = composeRule.onAllNodes(
+        hasText(context.getString(R.string.label_target_account)) and hasText(name)
+    ).fetchSemanticsNodes().isNotEmpty()
+
+    private fun assertTarget(name: String) {
+        composeRule.waitForIdle()
+        target().assert(hasText(name))
+    }
+
+    /** A real touch, which the text field may consume, unlike a semantics click action. */
+    private fun tapTarget() {
+        target().performTouchInput { click(center) }
+        composeRule.waitForIdle()
+    }
+
+    private fun choose(name: String) {
+        tapTarget()
+        composeRule.waitForText(name)
+        composeRule.onNodeWithText(name).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun confirm() {
+        composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.label_value)))
+            .performTextReplacement("50")
+        composeRule.onNodeWithText(context.getString(R.string.ok))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun assertSentTo(target: Int) {
+        assertEquals(
+            listOf(TransferMoneyRequest(ACCOUNT_ID, BigDecimal("50"), target)),
+            accounts.transfers.toList()
+        )
+    }
+}
+
+/** The description list of the add income dialog. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesIncomeDialogTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+
+    @Test
+    fun tapInTheMiddleOfTheDescription_opensTheListAndTheChosenTypeIsSent() {
+        accounts.accounts = listOf(Account(ACCOUNT_ID, "Main", BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO))
+        accounts.incomeTypes = listOf(IncomeType(1, "Salary"), IncomeType(2, "Refund"))
+        openDialog()
+
+        composeRule.onNode(hasText(context.getString(R.string.label_description)) and hasAnyAncestor(isDialog()))
+            .performTouchInput { click(center) }
+        composeRule.waitForText("Refund")
+        composeRule.onNodeWithText("Refund").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.label_value)))
+            .performTextReplacement("50")
+        composeRule.onNodeWithText(context.getString(R.string.ok))
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        composeRule.waitUntil(TIMEOUT) { accounts.addedIncome.size == 1 }
+        assertEquals("Refund", accounts.addedIncome.single().incomeDescription)
+    }
+
+    private fun openDialog() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountDetailsScreen(
+                    viewModel = viewModel,
+                    accountId = ACCOUNT_ID,
+                    accountName = "Main",
+                    incomeSum = "0",
+                    outcomeSum = "0",
+                    failedIncomeTypeMessage = "Income types failed",
+                    failedOperationsMessage = "Operations failed",
+                    onOpenIncomeDetails = {},
+                    onOpenOutcomeDetails = {},
+                    onOpenOutcomeRegister = {},
+                    onOpenInvoiceDetails = {},
+                    logTag = "ClientFixesScreenTest",
+                    onTransferMoney = { _, _ -> null },
+                    onAddIncome = { value, date, description ->
+                        viewModel.addIncome(AccountIncomeRequest(ACCOUNT_ID, value, date.toString(), description))
+                    }
+                )
+            }
+        }
+        composeRule.waitForText("2026-01-15")
+        composeRule.onNodeWithText(context.getString(R.string.add_income)).performClick()
+        composeRule.waitForText("Salary")
+    }
+}
+
+/** The change account dialog of an invoice, on fake API helpers. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesInvoiceAccountDialogTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val invoices = ClientFixesInvoices()
+
+    private val main = account(ACCOUNT_ID, "Main")
+    private val savings = account(7, "Savings")
+
+    /** An empty holder is what a restarted process has. */
+    @Before
+    fun prepare() {
+        AccountHolder.accounts = mutableListOf()
+        accounts.accounts = listOf(savings, main)
+        accounts.invoices = listOf(AccountInvoice(31, "Groceries", "2026-01-15", BigDecimal("12.00"), "Main"))
+    }
+
+    @After
+    fun resetGlobals() {
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun emptyAccountHolder_selectsTheCurrentAccount() {
+        openDialog()
+
+        composeRule.waitUntil(TIMEOUT) { dialogShows("Main") }
+    }
+
+    @Test
+    fun emptyAccountHolder_offersTheLoadedAccountsAndSendsTheChosenOne() {
+        openDialog()
+
+        choose(selected = "Main", target = "Savings")
+        confirm()
+
+        assertMovedTo(7)
+    }
+
+    @Test
+    fun loadedAccounts_replaceTheHeldOnes() {
+        hold(main, account(11, "Held"))
+        openDialog()
+        composeRule.waitForIdle()
+
+        openList(selected = "Main")
+
+        composeRule.waitForText("Savings")
+        composeRule.onNodeWithText("Held").assertDoesNotExist()
+    }
+
+    @Test
+    fun accountsStillLoading_offerTheHeldOnes() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        hold(main, account(11, "Held"))
+        openDialog()
+
+        choose(selected = "Main", target = "Held")
+        confirm()
+
+        assertMovedTo(11)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun accountsFailedToLoad_offerTheHeldOnes() {
+        accounts.failure = true
+        hold(main, account(11, "Held"))
+        openDialog()
+
+        choose(selected = "Main", target = "Held")
+        confirm()
+
+        assertMovedTo(11)
+    }
+
+    @Test
+    fun accountsLoadedAfterTheDialogOpened_selectTheCurrentAccount() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        openDialog()
+
+        gate.complete(Unit)
+
+        composeRule.waitUntil(TIMEOUT) { dialogShows("Main") }
+    }
+
+    private fun account(id: Int, name: String) =
+        Account(id, name, BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO)
+
+    private fun hold(vararg held: Account) {
+        AccountHolder.accounts = held.map { it.toSimpleAccount() }.toMutableList()
+    }
+
+    private fun openDialog() {
+        val accountViewModel = AccountViewModel(AccountRepository(accounts))
+        val invoiceViewModel = InvoiceViewModel(InvoiceRepository(invoices))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountOutcomeDetailsScreen(
+                    accountId = ACCOUNT_ID,
+                    name = "Main",
+                    outcome = "12.00",
+                    accountViewModel = accountViewModel,
+                    invoiceViewModel = invoiceViewModel,
+                    invoiceRemoved = "Removed",
+                    failedToRemoveInvoice = "Remove failed",
+                    failedToLoadAccountInvoices = "Invoices failed",
+                    onOpenInvoiceDetails = {}
+                )
+            }
+        }
+        composeRule.waitForText("Groceries")
+        composeRule.onNodeWithText(context.getString(R.string.change_account)).performClick()
+        composeRule.waitForText(context.getString(R.string.dialog_title_change_account_invoice))
+    }
+
+    private fun inDialog(name: String) = hasText(name) and hasAnyAncestor(isDialog())
+
+    private fun dialogShows(name: String) =
+        composeRule.onAllNodes(inDialog(name)).fetchSemanticsNodes().isNotEmpty()
+
+    /** A real touch on the selected account, which is the picker. */
+    private fun openList(selected: String) {
+        composeRule.waitUntil(TIMEOUT) { dialogShows(selected) }
+        composeRule.onNode(inDialog(selected)).performTouchInput { click(center) }
+        composeRule.waitForIdle()
+    }
+
+    private fun choose(selected: String, target: String) {
+        openList(selected)
+        composeRule.waitForText(target)
+        composeRule.onNodeWithText(target).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun confirm() {
+        composeRule.onNodeWithText(context.getString(R.string.ok))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun assertMovedTo(account: Int) {
+        composeRule.waitUntil(TIMEOUT) { invoices.moves.isNotEmpty() }
+        assertEquals(listOf(UpdateInvoiceAccountRequest(31, ACCOUNT_ID, account)), invoices.moves.toList())
+    }
+}
+
+/** Runs the budget screen on a fake API helper, so no server is contacted. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesBudgetScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val budgets = ClientFixesBudgets()
+
+    @Before
+    fun resetMonth() {
+        MonthSelector.month = 0
+    }
+
+    @After
+    fun restoreMonth() {
+        MonthSelector.month = 0
+    }
+
+    @Test
+    fun recalculate_showsDataFromItsResponse() {
+        openScreen()
+
+        recalculate()
+
+        composeRule.waitForText(RECALCULATED)
+        composeRule.onNodeWithText(money("2000.00")).assertExists()
+        composeRule.onNodeWithText(LOADED_NOW).assertDoesNotExist()
+        assertEquals(1, budgets.recalculations)
+    }
+
+    @Test
+    fun recalculate_doesNotLoadBudgetsAgain() {
+        openScreen()
+        val loads = budgets.loads
+
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+        composeRule.waitForIdle()
+
+        assertEquals(loads, budgets.loads)
+    }
+
+    @Test
+    fun recreationAfterRecalculation_doesNotSendItAgain() {
+        val restoration = openRestorableScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+        composeRule.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        assertEquals(1, budgets.recalculations)
+    }
+
+    @Test
+    fun recreationWhileRecalculating_doesNotSendItAgain() {
+        val gate = CompletableDeferred<Unit>().also { budgets.gate = it }
+        val restoration = openRestorableScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        val sent = budgets.recalculations
+        gate.complete(Unit)
+
+        assertEquals(1, sent)
+    }
+
+    @Test
+    fun secondPressWhileRecalculating_sendsNothing() {
+        val gate = CompletableDeferred<Unit>().also { budgets.gate = it }
+        openScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+
+        recalculate()
+        composeRule.waitForIdle()
+        val sent = budgets.recalculations
+        gate.complete(Unit)
+
+        assertEquals(1, sent)
+    }
+
+    @Test
+    fun pressAfterRecalculationFinished_sendsAgain() {
+        openScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+        composeRule.waitForIdle()
+
+        recalculate()
+
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 2 }
+    }
+
+    @Test
+    fun monthSwitchWhileRecalculating_ignoresTheLateResult() {
+        val gate = CompletableDeferred<Unit>().also { budgets.gate = it }
+        openScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+
+        previousMonth()
+        composeRule.waitForText(LOADED_PREVIOUS)
+        gate.complete(Unit)
+        composeRule.waitForIdle()
+
+        composeRule.waitForText(LOADED_PREVIOUS)
+        composeRule.onNodeWithText(money("1100.00")).assertExists()
+        composeRule.onNodeWithText(RECALCULATED).assertDoesNotExist()
+    }
+
+    @Test
+    fun monthSwitchAfterRecalculation_showsTheNewMonth() {
+        openScreen()
+        recalculate()
+        composeRule.waitUntil(TIMEOUT) { budgets.recalculations == 1 }
+        composeRule.waitForIdle()
+
+        previousMonth()
+
+        composeRule.waitForText(LOADED_PREVIOUS)
+        composeRule.onNodeWithText(RECALCULATED).assertDoesNotExist()
+    }
+
+    @Test
+    fun recalculationError_showsMessageAndKeepsData() {
+        openScreen()
+        budgets.failure = true
+
+        recalculate()
+
+        composeRule.waitForText("Failed to recalculate budgets")
+        composeRule.onNodeWithText(LOADED_NOW).assertExists()
+        composeRule.onNodeWithText(money("1000.00")).assertExists()
+    }
+
+    private fun screen(): @Composable () -> Unit {
+        val viewModel = BudgetViewModel(BudgetRepository(budgets))
+        return { MaterialTheme { BudgetScreen(viewModel = viewModel, onOpenUpdateBudget = { _, _ -> }) } }
+    }
+
+    private fun openScreen() {
+        composeRule.setContent(screen())
+        composeRule.waitForText(LOADED_NOW)
+    }
+
+    private fun openRestorableScreen(): StateRestorationTester {
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent(screen())
+        composeRule.waitForText(LOADED_NOW)
+        return restoration
+    }
+
+    private fun recalculate() {
+        composeRule.onNodeWithText(context.getString(R.string.recalculate)).performClick()
+    }
+
+    private fun previousMonth() {
+        composeRule.onNodeWithText(monthSwitcherLabels(monthOffset = 0).previous).performClick()
+    }
+}
+
+private const val LOADED_NOW = "Loaded now"
+private const val LOADED_PREVIOUS = "Loaded previous"
+private const val RECALCULATED = "Recalculated"
+
+private fun money(value: String): String = MoneyFormatter.df.format(BigDecimal(value))
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.waitForText(value: String) {
+    waitUntil(TIMEOUT) { onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+}
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.pauseAndResume(lifecycle: TestLifecycle) {
+    runOnUiThread { lifecycle.move(Lifecycle.State.STARTED) }
+    waitForIdle()
+    runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
+    waitForIdle()
+}
+
+private class TestLifecycle : LifecycleOwner {
+    private val registry = LifecycleRegistry(this)
+
+    override fun getLifecycle(): Lifecycle = registry
+
+    /** Main thread only. */
+    fun move(state: Lifecycle.State) {
+        registry.currentState = state
+    }
+}
+
+/** Records launches instead of starting activities; the test dispatches the results. */
+private class RecordingResultRegistry : ActivityResultRegistry(), ActivityResultRegistryOwner {
+    val launched = CopyOnWriteArrayList<Int>()
+
+    override fun <I, O> onLaunch(
+        requestCode: Int,
+        contract: ActivityResultContract<I, O>,
+        input: I,
+        options: ActivityOptionsCompat?
+    ) {
+        launched += requestCode
+    }
+
+    override fun getActivityResultRegistry(): ActivityResultRegistry = this
+}
+
+private fun <T> serverError(): Response<T> =
+    Response.error(500, ResponseBody.create(null, """{"code":"INTERNAL_ERROR","message":"Database is down"}"""))
+
+private class ClientFixesAccounts : AccountApiHelper {
+    @Volatile var loads = 0
+    @Volatile var operationLoads = 0
+    @Volatile var failure = false
+    @Volatile var accounts = emptyList<Account>()
+
+    /** Replaces the accounts once an income is added. */
+    @Volatile var accountsAfterIncome: List<Account>? = null
+
+    /** Holds the loads of accounts until completed. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+    val addedIncome = CopyOnWriteArrayList<AccountIncomeRequest>()
+
+    override suspend fun getAccounts(): Response<List<Account>> {
+        loads += 1
+        gate?.await()
+        return if (failure) serverError() else Response.success(accounts)
+    }
+
+    override suspend fun getAccountOperations(accountId: Int): Response<List<AccountOperation>> {
+        operationLoads += 1
+        return Response.success(
+            listOf(AccountOperation(1, "2026-01-15", BigDecimal("1.00"), accountId, "OUTCOME"))
+        )
+    }
+
+    @Volatile var incomeTypes = listOf(IncomeType(1, "Salary"))
+    @Volatile var invoices = emptyList<AccountInvoice>()
+
+    override suspend fun getIncomeTypes(): Response<List<IncomeType>> = Response.success(incomeTypes)
+
+    override suspend fun addAccountIncome(request: AccountIncomeRequest): Response<List<AccountIncome>> {
+        addedIncome += request
+        accountsAfterIncome?.let { accounts = it }
+        return Response.success(emptyList())
+    }
+
+    override suspend fun getAccountInvoices(accountId: Int): Response<List<AccountInvoice>> =
+        Response.success(invoices)
+
+    override suspend fun getAccountIncome(accountId: Int): Response<List<AccountIncome>> = unused()
+    val transfers = CopyOnWriteArrayList<TransferMoneyRequest>()
+
+    override suspend fun transferMoney(request: TransferMoneyRequest): Response<UpdateAccountResponse> {
+        transfers += request
+        return Response.success(UpdateAccountResponse(request.accountId.toLong(), "Main", BigDecimal.ZERO))
+    }
+
+    override suspend fun updateAccount(
+        accountId: Int,
+        updateAccountRequest: UpdateAccountRequest
+    ): Response<UpdateAccountResponse> = unused()
+
+    private fun unused(): Nothing = error("Not used by these screens")
+}
+
+/** The month is read when a request is made, as the real helper does. */
+private class ClientFixesBudgets : BudgetApiHelper {
+    @Volatile var loads = 0
+    @Volatile var recalculations = 0
+    @Volatile var failure = false
+
+    /** Holds recalculations until completed. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getBudgets(): Response<Budget> {
+        loads += 1
+        return Response.success(
+            if (MonthSelector.month == 0) budget(LOADED_NOW, "1000.00") else budget(LOADED_PREVIOUS, "1100.00")
+        )
+    }
+
+    override suspend fun recalculateBudgets(): Response<Budget> {
+        recalculations += 1
+        gate?.await()
+        return if (failure) serverError() else Response.success(budget(RECALCULATED, "2000.00"))
+    }
+
+    override suspend fun updateBudget(updateBudgetRequest: UpdateBudgetRequest): Response<UpdateBudgetResponse> =
+        error("Not used by these tests")
+
+    override suspend fun getBudgetItems(budgetId: Int): Response<List<InvoiceDetails>> =
+        error("Not used by these tests")
+
+    private fun budget(category: String, earned: String) = Budget(
+        totalSpend = BigDecimal("10.00"),
+        totalPlanned = BigDecimal("20.00"),
+        totalEarned = BigDecimal(earned),
+        budgets = listOf(MonthBudget(1, category, BigDecimal("1.00"), BigDecimal("2.00"), 50))
+    )
+}
+
+private class ClientFixesInvoices : InvoiceApiHelper {
+    val moves = CopyOnWriteArrayList<UpdateInvoiceAccountRequest>()
+
+    override suspend fun updateInvoiceAccount(
+        updateInvoiceAccountRequest: UpdateInvoiceAccountRequest
+    ): Response<AccountInvoice> {
+        moves += updateInvoiceAccountRequest
+        return Response.success(AccountInvoice(31, "Groceries", "2026-01-15", BigDecimal("12.00"), "Savings"))
+    }
+
+    override suspend fun getInvoiceDetails(invoiceId: Long): Response<List<InvoiceDetails>> =
+        error("Not used by these tests")
+
+    override suspend fun createNewInvoice(newInvoiceRequest: NewInvoiceRequest): Response<CreateInvoiceResponse> =
+        error("Not used by these tests")
+
+    override suspend fun deleteInvoice(invoiceId: Long): Response<Void> = error("Not used by these tests")
+}

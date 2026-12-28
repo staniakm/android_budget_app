@@ -99,7 +99,7 @@ class AccountOutcomeDetails : AppCompatActivity() {
 }
 
 @Composable
-private fun AccountOutcomeDetailsScreen(
+internal fun AccountOutcomeDetailsScreen(
     accountId: Int,
     name: String,
     outcome: String,
@@ -138,6 +138,13 @@ private fun AccountOutcomeDetailsScreen(
             showMessage(failedToLoadAccountInvoices)
         }
     }
+
+    // The held accounts are empty after a process restart, so the loaded ones are preferred.
+    val accountsLiveData = remember(accountId) {
+        if (accountId <= 0) null else accountViewModel.getAccounts()
+    }
+    val accountsResource = observeResource(accountsLiveData)
+    val accounts = accountsResource?.data?.map { it.toSimpleAccount() } ?: AccountHolder.accounts
 
     var pendingDelete by remember { mutableStateOf<AccountInvoice?>(null) }
     var deleteLiveData by remember { mutableStateOf<androidx.lifecycle.LiveData<com.example.internetapi.api.Resource<Void>>?>(null) }
@@ -278,9 +285,9 @@ private fun AccountOutcomeDetailsScreen(
 
     if (accountToChange != null) {
         val item = accountToChange
-        var selected by remember(item, accountId) {
-            mutableStateOf(AccountHolder.accounts.firstOrNull { it.id == accountId })
-        }
+        // Null until the user chooses, so the current account appears once the accounts load.
+        var chosenId by remember(item) { mutableStateOf<Int?>(null) }
+        val selected = accounts.firstOrNull { it.id == (chosenId ?: accountId) }
         var expanded by remember(item) { mutableStateOf(false) }
 
         AlertDialog(
@@ -303,9 +310,9 @@ private fun AccountOutcomeDetailsScreen(
                             )
                         }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            AccountHolder.accounts.forEach { account ->
+                            accounts.forEach { account ->
                                 DropdownMenuItem(onClick = {
-                                    selected = account
+                                    chosenId = account.id
                                     expanded = false
                                 }) {
                                     Text(text = account.name)

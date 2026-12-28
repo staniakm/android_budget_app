@@ -101,18 +101,18 @@ class AccountDetailsActivity : AppCompatActivity() {
                         outcomeSum = outcome,
                         failedIncomeTypeMessage = failedToGetIncomeType,
                         failedOperationsMessage = failedToLoadOperations,
-                        onOpenIncomeDetails = {
+                        onOpenIncomeDetails = { incomeSum ->
                             Intent(this, AccountIncomeDetails::class.java).apply {
                                 putExtra("name", name)
                                 putExtra("accountId", accountId)
-                                putExtra("income", income)
+                                putExtra("income", incomeSum)
                             }.also { startActivity(it) }
                         },
-                        onOpenOutcomeDetails = {
+                        onOpenOutcomeDetails = { outcomeSum ->
                             Intent(this, AccountOutcomeDetails::class.java).apply {
                                 putExtra("name", name)
                                 putExtra("accountId", accountId)
-                                putExtra("outcome", outcome)
+                                putExtra("outcome", outcomeSum)
                             }.also { startActivity(it) }
                         },
                         onOpenOutcomeRegister = {
@@ -171,7 +171,7 @@ class AccountDetailsActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun AccountDetailsScreen(
+internal fun AccountDetailsScreen(
     viewModel: AccountViewModel,
     accountId: Int,
     accountName: String,
@@ -179,8 +179,8 @@ private fun AccountDetailsScreen(
     outcomeSum: String,
     failedIncomeTypeMessage: String,
     failedOperationsMessage: String,
-    onOpenIncomeDetails: () -> Unit,
-    onOpenOutcomeDetails: () -> Unit,
+    onOpenIncomeDetails: (String) -> Unit,
+    onOpenOutcomeDetails: (String) -> Unit,
     onOpenOutcomeRegister: () -> Unit,
     onOpenInvoiceDetails: (Long) -> Unit,
     logTag: String,
@@ -204,9 +204,11 @@ private fun AccountDetailsScreen(
 
     var refreshKey by rememberSaveable(accountId) { mutableStateOf(0) }
     DisposableEffect(lifecycleOwner, accountId) {
+        var initialResume = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && accountId > 0) {
-                refreshKey += 1
+                if (!initialResume) refreshKey += 1
+                initialResume = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -217,6 +219,25 @@ private fun AccountDetailsScreen(
         if (accountId <= 0) null else viewModel.getOperations(accountId)
     }
     val operationsResource = observeResource(operationsLiveData)
+
+    // The sums passed in are shown until the account is loaded, then the loaded ones stay.
+    val accountsLiveData = remember(accountId, refreshKey) {
+        if (accountId <= 0) null else viewModel.getAccounts()
+    }
+    val accountsResource = observeResource(accountsLiveData)
+    var shownIncome by rememberSaveable(accountId) { mutableStateOf(incomeSum) }
+    var shownOutcome by rememberSaveable(accountId) { mutableStateOf(outcomeSum) }
+    // The held accounts are empty after a process restart, so the loaded ones are preferred.
+    var transferTargets by remember { mutableStateOf(AccountHolder.accounts.filter { it.id != accountId }) }
+    LaunchedEffect(accountsResource) {
+        accountsResource?.data?.let { list ->
+            transferTargets = list.filter { it.id != accountId }.map { it.toSimpleAccount() }
+        }
+        accountsResource?.data?.firstOrNull { it.id == accountId }?.let {
+            shownIncome = MoneyFormatter.df.format(it.income)
+            shownOutcome = MoneyFormatter.df.format(it.expense)
+        }
+    }
 
     var showIncomeDialog by rememberSaveable(accountId) { mutableStateOf(false) }
     var incomeTypesKey by rememberSaveable(accountId) { mutableStateOf(0) }
@@ -323,13 +344,13 @@ private fun AccountDetailsScreen(
                         ) {
                             SumRow(
                                 label = stringResource(id = R.string.income),
-                                value = incomeSum,
-                                onClick = onOpenIncomeDetails
+                                value = shownIncome,
+                                onClick = { onOpenIncomeDetails(shownIncome) }
                             )
                             SumRow(
                                 label = stringResource(id = R.string.outcome),
-                                value = outcomeSum,
-                                onClick = onOpenOutcomeDetails
+                                value = shownOutcome,
+                                onClick = { onOpenOutcomeDetails(shownOutcome) }
                             )
                         }
                     }
@@ -419,16 +440,23 @@ private fun AccountDetailsScreen(
                     )
 
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = selectedDescription,
-                            onValueChange = {},
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { expanded = true },
-                            label = { Text(stringResource(id = R.string.label_description)) },
-                            readOnly = true,
-                            singleLine = true
-                        )
+                        Box {
+                            OutlinedTextField(
+                                value = selectedDescription,
+                                onValueChange = {},
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                label = { Text(stringResource(id = R.string.label_description)) },
+                                readOnly = true,
+                                singleLine = true
+                            )
+                            // The read-only field consumes taps, so they are caught above it.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { expanded = true }
+                            )
+                        }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             descriptions.forEach { incomeType ->
                                 DropdownMenuItem(onClick = {
@@ -484,7 +512,10 @@ private fun AccountDetailsScreen(
 
     if (showTransferDialog) {
         var valueText by rememberSaveable { mutableStateOf("0") }
-        var selectedTarget by remember { mutableStateOf(AccountHolder.accounts.firstOrNull()) }
+        // Null until the user chooses, so the preselection follows the loaded accounts.
+        var chosenTargetId by rememberSaveable { mutableStateOf<Int?>(null) }
+        val selectedTarget = transferTargets.firstOrNull { it.id == chosenTargetId }
+            ?: transferTargets.firstOrNull()
         var expanded by rememberSaveable { mutableStateOf(false) }
 
         AlertDialog(
@@ -502,20 +533,27 @@ private fun AccountDetailsScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = selectedTarget?.name ?: "",
-                            onValueChange = {},
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { expanded = true },
-                            label = { Text(stringResource(id = R.string.label_target_account)) },
-                            readOnly = true,
-                            singleLine = true
-                        )
+                        Box {
+                            OutlinedTextField(
+                                value = selectedTarget?.name ?: "",
+                                onValueChange = {},
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                label = { Text(stringResource(id = R.string.label_target_account)) },
+                                readOnly = true,
+                                singleLine = true
+                            )
+                            // The read-only field consumes taps, so they are caught above it.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clickable { expanded = true }
+                            )
+                        }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            AccountHolder.accounts.forEach { account ->
+                            transferTargets.forEach { account ->
                                 DropdownMenuItem(onClick = {
-                                    selectedTarget = account
+                                    chosenTargetId = account.id
                                     expanded = false
                                 }) {
                                     Text(text = account.name)

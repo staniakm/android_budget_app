@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.lifecycle.LiveData
+import com.example.internetapi.api.Resource
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -86,7 +88,7 @@ private object BudgetDefaults {
 }
 
 @Composable
-private fun BudgetScreen(
+internal fun BudgetScreen(
     viewModel: BudgetViewModel,
     onOpenUpdateBudget: (MonthBudget, androidx.activity.result.ActivityResultLauncher<Intent>) -> Unit
 ) {
@@ -100,11 +102,19 @@ private fun BudgetScreen(
     val budgetsLiveData = remember(refreshKey) { viewModel.getBudgets() }
     val budgetsResource = observeResource(budgetsLiveData)
 
-    var recalculateKey by rememberSaveable { mutableStateOf(0) }
-    val recalcLiveData = remember(recalculateKey) {
-        if (recalculateKey == 0) null else viewModel.recalculateBudgets()
-    }
+    // Not saved, so a recreated screen does not send the recalculation again.
+    var recalcLiveData by remember { mutableStateOf<LiveData<Resource<Budget>>?>(null) }
     val recalcResource = observeResource(recalcLiveData)
+    // The recalculation response replaces the loaded budget until the month changes.
+    var recalculated by remember { mutableStateOf<Budget?>(null) }
+
+    // A late result of the previous month must not be shown.
+    fun dropMonthData() {
+        overrides = emptyMap()
+        totalPlannedOverride = null
+        recalculated = null
+        recalcLiveData = null
+    }
 
     fun showMessage(message: String) {
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
@@ -139,9 +149,13 @@ private fun BudgetScreen(
             Status.SUCCESS -> {
                 overrides = emptyMap()
                 totalPlannedOverride = null
-                refreshKey += 1
+                recalculated = recalcResource.data
+                recalcLiveData = null
             }
-            Status.ERROR -> showMessage("Failed to recalculate budgets")
+            Status.ERROR -> {
+                recalcLiveData = null
+                showMessage("Failed to recalculate budgets")
+            }
             else -> Unit
         }
     }
@@ -156,29 +170,26 @@ private fun BudgetScreen(
                 labels = monthSwitcherLabels(monthOffset = MonthSelector.month),
                 onPrevious = {
                     MonthSelector.previous()
-                    overrides = emptyMap()
-                    totalPlannedOverride = null
+                    dropMonthData()
                     refreshKey += 1
                 },
                 onCurrent = {
                     if (MonthSelector.month != 0) {
                         MonthSelector.current()
-                        overrides = emptyMap()
-                        totalPlannedOverride = null
+                        dropMonthData()
                         refreshKey += 1
                     }
                 },
                 onNext = {
                     if (MonthSelector.month < 0) {
                         MonthSelector.next()
-                        overrides = emptyMap()
-                        totalPlannedOverride = null
+                        dropMonthData()
                         refreshKey += 1
                     }
                 }
             )
 
-            val budget = budgetsResource?.data
+            val budget = recalculated ?: budgetsResource?.data
             val displayedBudgets = budget?.budgets
                 ?.map { item ->
                     overrides[item.budgetId]?.let { updated ->
@@ -195,7 +206,10 @@ private fun BudgetScreen(
                 totalEarned = totalEarned?.let(df::format) ?: "-",
                 totalPlanned = totalPlanned?.let(df::format) ?: "-",
                 totalSpend = totalSpend?.let(df::format) ?: "-",
-                onRecalculate = { recalculateKey += 1 }
+                onRecalculate = {
+                    // Overlapping requests for one month may collide on the server.
+                    if (recalcLiveData == null) recalcLiveData = viewModel.recalculateBudgets()
+                }
             )
 
             LazyColumn(

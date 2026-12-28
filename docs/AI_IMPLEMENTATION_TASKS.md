@@ -618,6 +618,40 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ---
 
+## BUG-03: Stale account data and duplicate requests (P1)
+
+**Status:** TESTING
+
+- Root cause: the account edit result was kept in an override map which was never cleared; account detail sums came only from Intent extras; the first `ON_RESUME` reloaded data which was already loading.
+- [x] Tests written first by an independent author (`ClientFixesScreenTest`), then the fix.
+- [x] Account detail sums come from `GET account?month=`. Account 1 is not returned there, but its details cannot be opened from the account list.
+- [x] Checked through the UI on the local test API.
+- [ ] Found, not fixed (older behaviour): income details crash with two incomes (fixed in the backend); the restart and transfer dialog defects are tracked in BUG-04 / BUG-05.
+
+---
+
+## TASK-31: Reduce redundant client work (P2)
+
+**Status:** TESTING
+
+- [x] Budget recalculation shows the `PUT budget/recalculate` response without a second load, and is not sent again after recreation or while pending.
+- [x] HTTP logging is `BASIC`; the unused Conscrypt dependency is removed.
+- Out of scope: caching, pagination, R8, legacy adapters.
+
+---
+
+## BUG-04 / BUG-05: Server address after restart, transfer target (P1)
+
+**Status:** TESTING
+
+- [x] The stored server address is applied in `BaseApplication`, so a restored screen uses it (checked by killing the process on the emulator).
+- [x] The transfer dialog never offers the source account, the whole target field opens the list, and it uses the loaded accounts.
+- [x] Tests written first by an independent author; only the affected screen tests were run (27 passed).
+- [x] BUG-06: the income description list opens on a tap on the field, and the invoice account picker is filled after a process restart (tests first; 30 affected tests passed).
+- [ ] Found, not fixed: confirming "Change category" in category details changes nothing (there is no API call).
+
+---
+
 ## Suggested Execution Order
 
 1. TASK-01
