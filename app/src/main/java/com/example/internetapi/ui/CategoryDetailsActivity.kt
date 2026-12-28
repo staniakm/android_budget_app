@@ -54,7 +54,7 @@ import com.example.internetapi.models.Status
 import com.example.internetapi.ui.viewModel.CategoryViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import com.example.internetapi.models.Category
+import com.example.internetapi.models.CategoryName
 
 @AndroidEntryPoint
 class CategoryDetailsActivity : AppCompatActivity() {
@@ -115,7 +115,7 @@ internal fun CategoryDetailsScreen(
     var changeCategoryFor by remember { mutableStateOf<CategoryDetails?>(null) }
     var categoriesKey by rememberSaveable { mutableStateOf(0) }
     val categoriesLiveData = remember(categoriesKey) {
-        if (categoriesKey == 0) null else viewModel.getCategories()
+        if (categoriesKey == 0) null else viewModel.getAllCategories()
     }
     val categoriesResource = observeResource(categoriesLiveData)
 
@@ -190,10 +190,9 @@ internal fun CategoryDetailsScreen(
     if (pendingChange != null) {
         val categories = categoriesResource?.data
             ?.filter { it.id != categoryId }
-            ?.sortedBy { it.name }
             ?: emptyList()
         val isLoading = categoriesResource?.status == Status.LOADING
-        var selected by remember(pendingChange.assortmentId) { mutableStateOf<Category?>(null) }
+        var selected by remember(pendingChange.assortmentId) { mutableStateOf<CategoryName?>(null) }
         var expanded by remember(pendingChange.assortmentId) { mutableStateOf(false) }
 
         AlertDialog(

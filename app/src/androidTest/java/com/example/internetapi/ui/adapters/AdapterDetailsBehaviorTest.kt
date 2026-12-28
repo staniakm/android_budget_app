@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.internetapi.api.CategoryApiHelper
 import com.example.internetapi.models.Assortment
 import com.example.internetapi.models.AssortmentCategoryRequest
+import com.example.internetapi.models.CategoryName
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.CategoryDetails
 import com.example.internetapi.models.InvoiceDetails
@@ -141,6 +142,8 @@ class AdapterDetailsBehaviorTest {
 }
 
 private class FakeCategoryApiHelper : CategoryApiHelper {
+    override suspend fun getAllCategories(): Response<List<CategoryName>> = Response.success(emptyList())
+
     override suspend fun changeCategory(request: AssortmentCategoryRequest): Response<Assortment> =
         error("Not used by these tests")
 

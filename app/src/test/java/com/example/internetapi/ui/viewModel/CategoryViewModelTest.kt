@@ -7,6 +7,7 @@ import com.example.internetapi.api.CategoryApiHelper
 import com.example.internetapi.api.Resource
 import com.example.internetapi.models.Assortment
 import com.example.internetapi.models.AssortmentCategoryRequest
+import com.example.internetapi.models.CategoryName
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.CategoryDetails
 import com.example.internetapi.models.Status
@@ -103,6 +104,25 @@ class CategoryViewModelTest {
     }
 
     @Test
+    fun getAllCategories_emitsSuccessInServerOrder() {
+        val expected = listOf(CategoryName(5, "Transport"), CategoryName(6, "Chemia"))
+        val viewModel = createViewModel(FakeCategoryApiHelper(getAllCategoriesResponse = Response.success(expected)))
+
+        val values = viewModel.getAllCategories().awaitUntilStatus(Status.SUCCESS)
+
+        assertEquals(expected, values.last().data)
+    }
+
+    @Test
+    fun getAllCategories_emitsErrorWhenApiFails() {
+        val viewModel = createViewModel(FakeCategoryApiHelper(getAllCategoriesResponse = errorResponse()))
+
+        val values = viewModel.getAllCategories().awaitUntilStatus(Status.ERROR)
+
+        assertEquals(Status.ERROR, values.last().status)
+    }
+
+    @Test
     fun changeCategory_sendsTheItemAndTheNewCategory() {
         val expected = Assortment(id = 10, name = "Milk", categoryId = 5)
         val helper = FakeCategoryApiHelper(changeCategoryResponse = Response.success(expected))
@@ -157,8 +177,11 @@ class CategoryViewModelTest {
 private class FakeCategoryApiHelper(
     private val getCategoriesResponse: Response<List<Category>> = Response.success(emptyList()),
     private val getCategoryDetailsResponse: Response<List<CategoryDetails>> = Response.success(emptyList()),
-    private val changeCategoryResponse: Response<Assortment> = Response.success(Assortment(1, "Item", 1))
+    private val changeCategoryResponse: Response<Assortment> = Response.success(Assortment(1, "Item", 1)),
+    private val getAllCategoriesResponse: Response<List<CategoryName>> = Response.success(emptyList())
 ) : CategoryApiHelper {
+
+    override suspend fun getAllCategories(): Response<List<CategoryName>> = getAllCategoriesResponse
 
     val changes = CopyOnWriteArrayList<AssortmentCategoryRequest>()
 

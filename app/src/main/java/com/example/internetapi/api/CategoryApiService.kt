@@ -14,6 +14,9 @@ interface CategoryApiService {
     @GET("category/{categoryId}/details")
     suspend fun getCategoryDetails(@Path("categoryId") categoryId: Int, @Query("month") month: Int): Response<List<CategoryDetails>>
 
+    @GET("category/all")
+    suspend fun getAllCategories(): Response<List<CategoryName>>
+
     @POST("assortment/change-category")
     suspend fun changeCategory(@Body request: AssortmentCategoryRequest): Response<Assortment>
 }
@@ -29,6 +32,10 @@ class CategoryApiHelperImpl @Inject constructor(private val apiService: Category
         return apiService.getCategoryDetails(categoryId, MonthSelector.month)
     }
 
+    override suspend fun getAllCategories(): Response<List<CategoryName>> {
+        return apiService.getAllCategories()
+    }
+
     override suspend fun changeCategory(request: AssortmentCategoryRequest): Response<Assortment> {
         return apiService.changeCategory(request)
     }
@@ -36,6 +43,7 @@ class CategoryApiHelperImpl @Inject constructor(private val apiService: Category
 
 interface CategoryApiHelper {
 
+    suspend fun getAllCategories(): Response<List<CategoryName>>
     suspend fun getCategories(): Response<List<Category>>
     suspend fun getCategoryDetails(categoryId: Int): Response<List<CategoryDetails>>
     suspend fun changeCategory(request: AssortmentCategoryRequest): Response<Assortment>

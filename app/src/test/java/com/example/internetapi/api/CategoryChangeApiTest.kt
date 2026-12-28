@@ -2,6 +2,7 @@ package com.example.internetapi.api
 
 import com.example.internetapi.models.Assortment
 import com.example.internetapi.models.AssortmentCategoryRequest
+import com.example.internetapi.models.CategoryName
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -13,6 +14,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -39,7 +41,18 @@ class CategoryChangeApiTest {
         assertEquals(Assortment(id = 10L, name = "Milk", categoryId = 5L), changed)
     }
 
-    private fun helper(): CategoryApiHelper {
+    @Test
+    fun getAllCategories_asksForEveryCategoryWithoutAMonth() = runBlocking {
+        val categories = helper("""[{"id":5,"name":"Transport"},{"id":6,"name":"Chemia"}]""")
+            .getAllCategories().body()
+
+        assertEquals("GET", sentRequest.method)
+        assertEquals("/api/category/all", sentRequest.url.encodedPath)
+        assertNull(sentRequest.url.query)
+        assertEquals(listOf(CategoryName(5, "Transport"), CategoryName(6, "Chemia")), categories)
+    }
+
+    private fun helper(responseJson: String = """{"id":10,"name":"Milk","categoryId":5}"""): CategoryApiHelper {
         val client = OkHttpClient.Builder().addInterceptor(object : Interceptor {
             override fun intercept(chain: Interceptor.Chain): Response {
                 sentRequest = chain.request()
@@ -48,7 +61,7 @@ class CategoryChangeApiTest {
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")
-                    .body("""{"id":10,"name":"Milk","categoryId":5}""".toResponseBody("application/json".toMediaType()))
+                    .body(responseJson.toResponseBody("application/json".toMediaType()))
                     .build()
             }
         }).build()

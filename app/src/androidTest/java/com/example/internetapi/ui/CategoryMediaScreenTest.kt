@@ -32,6 +32,7 @@ import com.example.internetapi.config.formatQuantity
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Assortment
 import com.example.internetapi.models.AssortmentCategoryRequest
+import com.example.internetapi.models.CategoryName
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.CategoryDetails
 import com.example.internetapi.models.MediaRegisterRequest
@@ -226,6 +227,19 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     @Test
+    fun dialog_keepsTheServerOrderAndAsksForNoMonthSums() {
+        openScreen()
+        openDialogForMilk()
+
+        composeRule.onNode(inDialog(CHOOSE)).performClick()
+
+        fun top(name: String) = composeRule.onNode(inPopup(name)).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Transport") < top("Chemia"))
+        assertEquals(1, categories.allLoads)
+        assertEquals(0, categories.loads)
+    }
+
+    @Test
     fun choosingACategory_enablesOk() {
         openScreen()
         openDialogForMilk()
@@ -310,7 +324,7 @@ class CategoryDetailsScreenLayoutTest {
     private fun openDialogForMilk() {
         composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].performClick()
         composeRule.onNodeWithText(CHANGE).performClick()
-        composeRule.waitUntil(WAIT) { categories.loads > 0 }
+        composeRule.waitUntil(WAIT) { categories.allLoads > 0 }
         composeRule.waitForIdle()
     }
 
@@ -487,6 +501,13 @@ private class FakeCategories : CategoryApiHelper {
         loads += 1
         gate?.await()
         return if (failure) loadError() else Response.success(items)
+    }
+
+    @Volatile var allLoads = 0
+
+    override suspend fun getAllCategories(): Response<List<CategoryName>> {
+        allLoads += 1
+        return Response.success(items.map { CategoryName(it.id, it.name) })
     }
 
     @Volatile var detailLoads = 0

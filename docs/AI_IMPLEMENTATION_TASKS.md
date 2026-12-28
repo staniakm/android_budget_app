@@ -754,3 +754,7 @@ Status: TESTING. Changing a product category is sent to the server; the unavaila
 ## TASK-48
 
 Status: TESTING. Chosen dates in deposit and bond forms are shown in Polish; JVM and 166 deposit/bond screen tests pass.
+
+## TASK-49
+
+Status: TESTING. The change-category dialog lists all categories (GET category/all), falling back to the used ones on an older server; JVM and category screen tests pass. Backend endpoint is on the local API only.
