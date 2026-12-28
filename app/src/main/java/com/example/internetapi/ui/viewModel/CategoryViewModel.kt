@@ -3,6 +3,8 @@ package com.example.internetapi.ui.viewModel
 import androidx.lifecycle.LiveData
 import com.example.internetapi.api.Resource
 import com.example.internetapi.functions.ViewModelDataFunction
+import com.example.internetapi.models.Assortment
+import com.example.internetapi.models.AssortmentCategoryRequest
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.CategoryDetails
 import com.example.internetapi.repository.CategoryRepository
@@ -19,5 +21,11 @@ class CategoryViewModel @Inject constructor(private val categoryRepository: Cate
 
     fun getCategoryDetails(categoryId: Int): LiveData<Resource<List<CategoryDetails>>> {
         return executeLiveDataList { categoryRepository.getCategoryDetails(categoryId) }
+    }
+
+    fun changeCategory(assortmentId: Long, categoryId: Int): LiveData<Resource<Assortment>> {
+        return executeLiveDataSingle {
+            categoryRepository.changeCategory(AssortmentCategoryRequest(assortmentId, categoryId.toLong()))
+        }
     }
 }

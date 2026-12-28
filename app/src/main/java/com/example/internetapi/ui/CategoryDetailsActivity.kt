@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import androidx.lifecycle.LiveData
+import com.example.internetapi.api.Resource
+import com.example.internetapi.models.Assortment
 import androidx.compose.material.IconButton
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.Icon
@@ -51,7 +54,6 @@ import com.example.internetapi.models.Status
 import com.example.internetapi.ui.viewModel.CategoryViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import android.util.Log
 import com.example.internetapi.models.Category
 
 @AndroidEntryPoint
@@ -124,6 +126,24 @@ internal fun CategoryDetailsScreen(
         }
     }
 
+    var changeLiveData by remember { mutableStateOf<LiveData<Resource<Assortment>>?>(null) }
+    val changeResource = observeResource(changeLiveData)
+
+    LaunchedEffect(changeResource?.status) {
+        when (changeResource?.status) {
+            Status.SUCCESS -> {
+                changeLiveData = null
+                refreshKey += 1
+                showMessage("Zmieniono kategorię")
+            }
+            Status.ERROR -> {
+                changeLiveData = null
+                showMessage("Nie udało się zmienić kategorii")
+            }
+            else -> Unit
+        }
+    }
+
     LaunchedEffect(categoriesResource?.status) {
         when (categoriesResource?.status) {
             Status.ERROR -> showMessage("Nie udało się wczytać kategorii")
@@ -150,15 +170,12 @@ internal fun CategoryDetailsScreen(
                         onChangeCategory = {
                             changeCategoryFor = detail
                             categoriesKey += 1
-                        },
-                        onShowMonthExpenses = {
-                            showMessage("Jeszcze niedostępne")
                         }
                     )
                 }
             }
 
-            if (detailsResource?.status == Status.LOADING) {
+            if (detailsResource?.status == Status.LOADING || changeResource?.status == Status.LOADING) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -171,11 +188,12 @@ internal fun CategoryDetailsScreen(
 
     val pendingChange = changeCategoryFor
     if (pendingChange != null) {
-        val categories = categoriesResource?.data?.sortedBy { it.name } ?: emptyList()
+        val categories = categoriesResource?.data
+            ?.filter { it.id != categoryId }
+            ?.sortedBy { it.name }
+            ?: emptyList()
         val isLoading = categoriesResource?.status == Status.LOADING
-        var selected by remember(pendingChange.assortmentId, categories) {
-            mutableStateOf(categories.firstOrNull { it.id == 1 } ?: categories.firstOrNull())
-        }
+        var selected by remember(pendingChange.assortmentId) { mutableStateOf<Category?>(null) }
         var expanded by remember(pendingChange.assortmentId) { mutableStateOf(false) }
 
         AlertDialog(
@@ -187,6 +205,10 @@ internal fun CategoryDetailsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(text = pendingChange.name)
+                    Text(
+                        text = "Przeniesie też wcześniejsze zakupy tego produktu.",
+                        style = MaterialTheme.typography.caption
+                    )
 
                     if (isLoading) {
                         Row(
@@ -198,7 +220,7 @@ internal fun CategoryDetailsScreen(
                             Text(text = "Wczytywanie kategorii...")
                         }
                     } else if (categories.isEmpty()) {
-                        Text(text = "Brak kategorii")
+                        Text(text = "Brak innych kategorii")
                     } else {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -229,11 +251,9 @@ internal fun CategoryDetailsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val selectedId = selected?.id
-                        Log.i(
-                            "CategoryDetailsActivity",
-                            "Change category confirmed for itemId=${pendingChange.assortmentId}, categoryId=$selectedId"
-                        )
+                        selected?.let {
+                            changeLiveData = viewModel.changeCategory(pendingChange.assortmentId, it.id)
+                        }
                         changeCategoryFor = null
                     },
                     enabled = !isLoading && selected != null
@@ -253,26 +273,19 @@ internal fun CategoryDetailsScreen(
 @Composable
 private fun CategoryDetailCard(
     detail: CategoryDetails,
-    onChangeCategory: () -> Unit,
-    onShowMonthExpenses: () -> Unit
+    onChangeCategory: () -> Unit
 ) {
     EntryRow(
         name = detail.name,
         amount = formatMoney(detail.price),
         trailing = {
-            CategoryDetailOverflowMenu(
-                onChangeCategory = onChangeCategory,
-                onShowMonthExpenses = onShowMonthExpenses
-            )
+            CategoryDetailOverflowMenu(onChangeCategory = onChangeCategory)
         }
     )
 }
 
 @Composable
-private fun CategoryDetailOverflowMenu(
-    onChangeCategory: () -> Unit,
-    onShowMonthExpenses: () -> Unit
-) {
+private fun CategoryDetailOverflowMenu(onChangeCategory: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -291,12 +304,6 @@ private fun CategoryDetailOverflowMenu(
                 onChangeCategory()
             }) {
                 Text(text = "Zmień kategorię")
-            }
-            DropdownMenuItem(onClick = {
-                expanded = false
-                onShowMonthExpenses()
-            }) {
-                Text(text = "Pokaż wydatki miesiąca")
             }
         }
     }

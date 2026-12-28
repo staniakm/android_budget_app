@@ -6,6 +6,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -27,6 +30,8 @@ import com.example.internetapi.api.MediaApiHelper
 import com.example.internetapi.config.formatMoney
 import com.example.internetapi.config.formatQuantity
 import com.example.internetapi.global.MonthSelector
+import com.example.internetapi.models.Assortment
+import com.example.internetapi.models.AssortmentCategoryRequest
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.CategoryDetails
 import com.example.internetapi.models.MediaRegisterRequest
@@ -56,6 +61,9 @@ private const val WAIT = 5_000L
 private const val ADD = "Dodaj"
 private const val MORE_ACTIONS = "Więcej"
 private const val NO_DATA = "Brak danych. Dodaj nowe."
+private const val CHANGE = "Zmień kategorię"
+private const val CHOOSE = "Wybierz kategorię"
+private const val NOTE = "Przeniesie też wcześniejsze zakupy tego produktu."
 
 private fun ComposeContentTestRule.awaitText(value: String) {
     waitUntil(WAIT) { onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
@@ -150,7 +158,13 @@ class CategoryDetailsScreenLayoutTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val categories = FakeCategories()
+    private val categories = FakeCategories().apply {
+        items = listOf(
+            Category(4, "Food", BigDecimal("12.50"), BigDecimal("300.00")),
+            Category(5, "Transport", BigDecimal("1.00"), BigDecimal("2.00")),
+            Category(6, "Chemia", BigDecimal("3.00"), BigDecimal("4.00"))
+        )
+    }
 
     @Test
     fun rows_showNameAndPriceWithoutAHeading() {
@@ -166,14 +180,14 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     @Test
-    fun moreButton_offersBothActions() {
+    fun moreButton_offersOnlyChangingTheCategory() {
         openScreen()
 
         composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].assertHasClickAction().performClick()
 
-        listOf("Zmień kategorię", "Pokaż wydatki miesiąca").forEach {
-            composeRule.onNode(hasText(it) and hasAnyAncestor(isPopup())).assertIsDisplayed()
-        }
+        composeRule.onNode(hasText(CHANGE) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        composeRule.onNodeWithText("Pokaż wydatki miesiąca").assertDoesNotExist()
+        assertEquals(1, composeRule.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -189,13 +203,121 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     @Test
-    fun monthExpenses_stillSaysItIsNotAvailable() {
+    fun dialog_hasNothingSelectedAndExplainsTheEffect() {
         openScreen()
 
-        composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[0].performClick()
-        composeRule.onNodeWithText("Pokaż wydatki miesiąca").performClick()
+        openDialogForMilk()
 
-        composeRule.awaitText("Jeszcze niedostępne")
+        composeRule.onNode(inDialog(CHOOSE)).assertIsDisplayed()
+        composeRule.onNode(inDialog(NOTE)).assertIsDisplayed()
+        composeRule.onNode(inDialog("OK")).assertIsNotEnabled()
+        listOf("Food", "Transport", "Chemia").forEach { composeRule.onNode(inDialog(it)).assertDoesNotExist() }
+    }
+
+    @Test
+    fun dialog_offersEveryCategoryButTheCurrentOne() {
+        openScreen()
+        openDialogForMilk()
+
+        composeRule.onNode(inDialog(CHOOSE)).performClick()
+
+        listOf("Transport", "Chemia").forEach { composeRule.onNode(inPopup(it)).assertIsDisplayed() }
+        composeRule.onNode(inPopup("Food")).assertDoesNotExist()
+    }
+
+    @Test
+    fun choosingACategory_enablesOk() {
+        openScreen()
+        openDialogForMilk()
+
+        choose("Transport")
+
+        composeRule.onNode(inDialog("Transport")).assertIsDisplayed()
+        composeRule.onNode(inDialog("OK")).assertIsEnabled()
+        assertTrue(categories.changes.isEmpty())
+    }
+
+    @Test
+    fun noOtherCategory_isSaidAndOkStaysDisabled() {
+        categories.items = listOf(Category(4, "Food", BigDecimal("12.50"), BigDecimal("300.00")))
+        openScreen()
+
+        openDialogForMilk()
+
+        composeRule.awaitText("Brak innych kategorii")
+        composeRule.onNode(inDialog(CHOOSE)).assertDoesNotExist()
+        composeRule.onNode(inDialog("OK")).assertIsNotEnabled()
+    }
+
+    @Test
+    fun ok_sendsOnceThenConfirmsAndReloadsTheItems() {
+        val gate = CompletableDeferred<Unit>().also { categories.changeGate = it }
+        openScreen()
+        openDialogForMilk()
+        choose("Transport")
+        val loadsBefore = categories.detailLoads
+
+        composeRule.onNodeWithText("OK").performClick()
+        composeRule.waitUntil(WAIT) { categories.changes.isNotEmpty() }
+        // A second tap while the request is pending, if the button is still there.
+        if (composeRule.onAllNodesWithText("OK").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithText("OK").performClick()
+        }
+        composeRule.waitForIdle()
+        gate.complete(Unit)
+
+        composeRule.awaitText("Zmieniono kategorię")
+        composeRule.waitUntil(WAIT) { composeRule.onAllNodesWithText("Milk").fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText("Bread").assertIsDisplayed()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf(AssortmentCategoryRequest(id = 2L, categoryId = 5L)), categories.changes.toList())
+        assertTrue(categories.detailLoads > loadsBefore)
+    }
+
+    @Test
+    fun failedChange_isToldAndTheListStays() {
+        categories.changeFailure = true
+        openScreen()
+        openDialogForMilk()
+        choose("Transport")
+
+        composeRule.onNodeWithText("OK").performClick()
+
+        composeRule.awaitText("Nie udało się zmienić kategorii")
+        listOf("Bread", "Milk").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        composeRule.onNodeWithText("Zmieniono kategorię").assertDoesNotExist()
+        assertEquals(1, categories.changes.size)
+    }
+
+    @Test
+    fun cancel_sendsNothing() {
+        openScreen()
+        openDialogForMilk()
+        choose("Transport")
+
+        composeRule.onNodeWithText("Anuluj").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithText("Milk").assertIsDisplayed()
+        assertTrue(categories.changes.isEmpty())
+    }
+
+    private fun inDialog(text: String) = hasText(text) and hasAnyAncestor(isDialog())
+
+    private fun inPopup(text: String) = hasText(text) and hasAnyAncestor(isPopup())
+
+    private fun openDialogForMilk() {
+        composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].performClick()
+        composeRule.onNodeWithText(CHANGE).performClick()
+        composeRule.waitUntil(WAIT) { categories.loads > 0 }
+        composeRule.waitForIdle()
+    }
+
+    private fun choose(name: String) {
+        composeRule.onNode(inDialog(CHOOSE)).performClick()
+        composeRule.onNode(inPopup(name)).performClick()
+        composeRule.waitForIdle()
     }
 
     private fun openScreen() {
@@ -367,13 +489,31 @@ private class FakeCategories : CategoryApiHelper {
         return if (failure) loadError() else Response.success(items)
     }
 
-    override suspend fun getCategoryDetails(categoryId: Int): Response<List<CategoryDetails>> =
-        Response.success(
+    @Volatile var detailLoads = 0
+    @Volatile var changeFailure = false
+
+    /** Holds a category change until completed. */
+    @Volatile var changeGate: CompletableDeferred<Unit>? = null
+    val changes = CopyOnWriteArrayList<AssortmentCategoryRequest>()
+    private val moved = CopyOnWriteArrayList<Long>()
+
+    override suspend fun getCategoryDetails(categoryId: Int): Response<List<CategoryDetails>> {
+        detailLoads += 1
+        return Response.success(
             listOf(
                 CategoryDetails(1, "Bread", BigDecimal("4.20")),
                 CategoryDetails(2, "Milk", BigDecimal("3.10"))
-            )
+            ).filterNot { it.assortmentId in moved }
         )
+    }
+
+    override suspend fun changeCategory(request: AssortmentCategoryRequest): Response<Assortment> {
+        changes += request
+        changeGate?.await()
+        if (changeFailure) return loadError()
+        moved += request.id
+        return Response.success(Assortment(request.id, "Milk", request.categoryId))
+    }
 }
 
 private class FakeMedia : MediaApiHelper {

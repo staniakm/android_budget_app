@@ -746,3 +746,7 @@ Status: TESTING. Budget edit and new expense screens use the receipt layout; JVM
 ## TASK-46
 
 Status: TESTING. Account, category and media name as app bar title; icon add buttons and Polish dates on deposits and bonds; JVM and 167 affected screen tests pass.
+
+## TASK-47
+
+Status: TESTING. Changing a product category is sent to the server; the unavailable month expenses option is removed. JVM and 16 category screen tests pass; a real change was not run on the local API.
