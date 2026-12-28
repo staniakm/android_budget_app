@@ -1,52 +1,52 @@
 package com.example.internetapi.ui
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 class MonthSwitcherTest {
 
+    private val defaultLocale = Locale.getDefault()
+
+    @After
+    fun restoreLocale() = Locale.setDefault(defaultLocale)
+
     @Test
-    fun monthSwitcherLabels_usesChartsStyleDateOffsets() {
-        val base = LocalDate.of(2026, 2, 20)
+    fun monthName_isPolishNominativeAndCapitalisedWhateverTheLocale() {
+        val expected = listOf(
+            "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+            "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"
+        ).map { "$it 2026" }
 
-        val labels = monthSwitcherLabels(baseDate = base, monthOffset = 0)
+        listOf(Locale.US, Locale("pl", "PL"), Locale.GERMANY).forEach { locale ->
+            Locale.setDefault(locale)
+            val names = (1..12).map { monthSwitcherLabels(LocalDate.of(2026, it, 15), 0).current }
 
-        assertEquals("2026-01", labels.previous)
-        assertEquals("2026-02", labels.current)
-        assertEquals("2026-03", labels.next)
+            assertEquals("$locale", expected, names)
+        }
     }
 
     @Test
-    fun monthSwitcherLabels_appliesMonthOffset() {
-        val base = LocalDate.of(2026, 2, 20)
-
-        val labels = monthSwitcherLabels(baseDate = base, monthOffset = -2)
-
-        assertEquals("2025-11", labels.previous)
-        assertEquals("2025-12", labels.current)
-        assertEquals("2026-01", labels.next)
+    fun monthOffset_isAppliedAcrossYears() {
+        assertEquals("Listopad 2025", monthSwitcherLabels(LocalDate.of(2026, 2, 20), -3).current)
+        assertEquals("Styczeń 2027", monthSwitcherLabels(LocalDate.of(2026, 12, 31), 1).current)
     }
 
     @Test
-    fun monthSwitcherLabels_handlesYearBoundaryForward() {
-        val base = LocalDate.of(2026, 12, 31)
-
-        val labels = monthSwitcherLabels(baseDate = base, monthOffset = 1)
-
-        assertEquals("2026-12", labels.previous)
-        assertEquals("2027-01", labels.current)
-        assertEquals("2027-02", labels.next)
+    fun monthOffset_countsFromTheFirstDayOfTheMonth() {
+        assertEquals("Luty 2026", monthSwitcherLabels(LocalDate.of(2026, 3, 31), -1).current)
     }
 
     @Test
-    fun monthSwitcherLabels_normalizesToFirstDayBeforeOffset() {
-        val base = LocalDate.of(2026, 3, 31)
+    fun isCurrentMonth_isTrueOnlyWithoutOffset() {
+        val base = LocalDate.of(2026, 12, 28)
 
-        val labels = monthSwitcherLabels(baseDate = base, monthOffset = -1)
-
-        assertEquals("2026-01", labels.previous)
-        assertEquals("2026-02", labels.current)
-        assertEquals("2026-03", labels.next)
+        assertTrue(monthSwitcherLabels(base, 0).isCurrentMonth)
+        assertFalse(monthSwitcherLabels(base, -1).isCurrentMonth)
+        assertFalse(monthSwitcherLabels(base, -12).isCurrentMonth)
     }
 }

@@ -1141,7 +1141,7 @@ class ClientFixesBudgetScreenTest {
     }
 
     private fun previousMonth() {
-        composeRule.onNodeWithText(monthSwitcherLabels(monthOffset = 0).previous).performClick()
+        composeRule.onNodeWithContentDescription("Poprzedni").performClick()
     }
 }
 

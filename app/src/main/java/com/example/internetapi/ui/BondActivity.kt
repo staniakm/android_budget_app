@@ -183,6 +183,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var expandedCards by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var showForm by rememberSaveable { mutableStateOf(false) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
     // A request key is set when a form is opened, so the server saves repeated requests of one form only once.
@@ -456,8 +457,15 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                             key = { it.id },
                             state = listState
                         ) {
+                            val cardKey = it.id.toString()
                             BondCard(
                                 bond = it,
+                                expanded = cardKey in expandedCards,
+                                onToggleDetails = {
+                                    expandedCards = ArrayList(
+                                        if (cardKey in expandedCards) expandedCards - cardKey else expandedCards + cardKey
+                                    )
+                                },
                                 accountName = accountName(accounts, it.accountId),
                                 enabled = !isMutating,
                                 payoutsExpanded = "active${it.id}" in expandedPayouts,
@@ -503,6 +511,8 @@ private fun BondCard(
     bond: BondDetails,
     accountName: String,
     enabled: Boolean,
+    expanded: Boolean,
+    onToggleDetails: () -> Unit,
     payoutsExpanded: Boolean,
     onTogglePayouts: () -> Unit,
     onEditRates: () -> Unit,
@@ -512,6 +522,15 @@ private fun BondCard(
     InvestmentCard {
         Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
+        if (!expanded) {
+            LabelValue(R.string.bond_maturity_date, bond.maturityDate)
+            MissingRatesWarning(bond)
+            if (bond.currentPeriod(LocalDate.now()) == null) Text(text = stringResource(id = R.string.bond_matured))
+            CurrentValueRow(bond.valuation)
+            EstimatedHint(bond.valuation)
+        }
+        DetailsToggle(expanded, onToggleDetails)
+        if (!expanded) return@InvestmentCard
         if (bond.purchasedQuantity != bond.quantity) {
             LabelValue(R.string.bond_purchased_quantity, bond.purchasedQuantity.toString())
         }
@@ -522,12 +541,7 @@ private fun BondCard(
         bond.maturityPaymentDate?.takeIf { it != bond.maturityDate }?.let {
             LabelValue(R.string.bond_maturity_payment_date, it)
         }
-        if (bond.missingRates.isNotEmpty()) {
-            Text(
-                text = stringResource(id = R.string.bond_missing_rates, bond.missingRates.joinToString(", ")),
-                color = MaterialTheme.colors.error
-            )
-        }
+        MissingRatesWarning(bond)
         LabelValue(R.string.bond_current_rate, currentRate(bond))
         bond.currentPeriod(LocalDate.now())?.rateSource?.let { LabelValue(R.string.bond_rate_source, rateSourceText(it)) }
         bond.margin?.let { LabelValue(R.string.bond_margin, percent(it)) }
@@ -691,14 +705,34 @@ private fun ratesTarget(id: Long, bonds: List<BondDetails>, closedBonds: List<Cl
 
 @Composable
 private fun ValuationRows(valuation: BondValuation) {
+    CurrentValueRow(valuation)
+    LabelValue(R.string.bond_accrued, valuation.accruedInterest.asMoney())
+    EstimatedHint(valuation)
+}
+
+@Composable
+private fun CurrentValueRow(valuation: BondValuation) {
     LabelValue(
         label = if (valuation.estimated) R.string.bond_current_value_estimated else R.string.bond_current_value,
         value = valuation.currentValue.asMoney(),
         bold = true
     )
-    LabelValue(R.string.bond_accrued, valuation.accruedInterest.asMoney())
+}
+
+@Composable
+private fun EstimatedHint(valuation: BondValuation) {
     if (valuation.estimated) {
         Text(text = stringResource(id = R.string.bond_estimated_hint), style = MaterialTheme.typography.caption)
+    }
+}
+
+@Composable
+private fun MissingRatesWarning(bond: BondDetails) {
+    if (bond.missingRates.isNotEmpty()) {
+        Text(
+            text = stringResource(id = R.string.bond_missing_rates, bond.missingRates.joinToString(", ")),
+            color = MaterialTheme.colors.error
+        )
     }
 }
 

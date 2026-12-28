@@ -235,4 +235,7 @@
     <string name="operations_empty">Brak operacji w tym miesiącu</string>
     <string name="operation_outcome">Wydatek</string>
     <string name="operation_income">Przychód</string>
+    <string name="show_details">Pokaż szczegóły</string>
+    <string name="hide_details">Ukryj szczegóły</string>
+    <string name="deposit_net_at_maturity">Zysk netto na koniec</string>
 </resources>

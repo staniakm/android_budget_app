@@ -1,5 +1,11 @@
 package com.example.internetapi.ui
 
+import java.math.BigDecimal
+import com.example.internetapi.config.formatMoney
+import com.example.internetapi.global.MonthSelector
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.viewModels
+import com.example.internetapi.ui.viewModel.AccountViewModel
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.content.Intent
 import android.os.Bundle
@@ -47,6 +53,8 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    private val accountViewModel: AccountViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -55,7 +63,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
                 ) {
-                    MainScreen(shouldLoadMenu = ::shouldLoadMenu)
+                    MainScreen(shouldLoadMenu = ::shouldLoadMenu, accountViewModel = accountViewModel)
                 }
             }
         }
@@ -84,8 +92,9 @@ fun <T> observeResource(liveData: LiveData<Resource<T>>?): Resource<T>? {
 }
 
 @Composable
-private fun MainScreen(
-    shouldLoadMenu: () -> Boolean
+internal fun MainScreen(
+    shouldLoadMenu: () -> Boolean,
+    accountViewModel: AccountViewModel?
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -129,30 +138,78 @@ private fun MainScreen(
                     style = MaterialTheme.typography.body1
                 )
             } else {
-                MenuCard(title = "Konta") {
-                    context.startActivity(Intent(context, AccountActivity::class.java))
-                }
-                MenuCard(title = stringResource(id = R.string.start_menu_deposits)) {
-                    context.startActivity(Intent(context, DepositActivity::class.java))
-                }
-                MenuCard(title = stringResource(id = R.string.start_menu_bonds)) {
-                    context.startActivity(Intent(context, BondActivity::class.java))
-                }
-                MenuCard(title = "Budżet") {
-                    context.startActivity(Intent(context, BudgetActivity::class.java))
-                }
-                MenuCard(title = "Wykresy") {
-                    context.startActivity(Intent(context, ChartActivity::class.java))
-                }
-                MenuCard(title = "Media") {
-                    context.startActivity(Intent(context, MediaActivity::class.java))
-                }
-                MenuCard(title = "Zarządzanie") {
-                    context.startActivity(Intent(context, CategoryActivity::class.java))
+                accountViewModel?.let { MenuSummary(it) }
+
+                val entries = listOf(
+                    "Konta" to AccountActivity::class.java,
+                    stringResource(id = R.string.start_menu_deposits) to DepositActivity::class.java,
+                    stringResource(id = R.string.start_menu_bonds) to BondActivity::class.java,
+                    "Budżet" to BudgetActivity::class.java,
+                    "Wykresy" to ChartActivity::class.java,
+                    "Media" to MediaActivity::class.java,
+                    "Zarządzanie" to CategoryActivity::class.java
+                )
+                entries.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (title, screen) ->
+                            MenuCard(title = title, modifier = Modifier.weight(1f), contentPadding = 24.dp) {
+                                context.startActivity(Intent(context, screen))
+                            }
+                        }
+                        if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Balance and spending of the accounts, loaded on every resume. */
+@Composable
+private fun MenuSummary(accountViewModel: AccountViewModel) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var refreshKey by remember { mutableStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        var initialResume = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (!initialResume) refreshKey += 1
+                initialResume = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val resource = observeResource(remember(refreshKey) { accountViewModel.getAccounts() })
+    var balance by remember { mutableStateOf<BigDecimal?>(null) }
+    // Kept with its month, so it is not shown under another one.
+    var spending by remember { mutableStateOf<Pair<Int, BigDecimal>?>(null) }
+    LaunchedEffect(resource) {
+        resource?.data?.let { accounts ->
+            balance = accounts.fold(BigDecimal.ZERO) { sum, account -> sum + account.moneyAmount }
+            spending = MonthSelector.month to accounts.fold(BigDecimal.ZERO) { sum, account -> sum + account.expense }
+        }
+    }
+
+    val month = MonthSelector.month
+    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text = "Saldo kont", style = MaterialTheme.typography.caption)
+            Text(text = balance?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.h5)
+            Text(
+                text = "Wydatki – ${monthSwitcherLabels(monthOffset = month).current}",
+                style = MaterialTheme.typography.caption
+            )
+            Text(
+                text = spending?.takeIf { it.first == month }?.let { formatMoney(it.second) } ?: "—",
+                style = MaterialTheme.typography.h6
+            )
         }
     }
 }
@@ -208,7 +265,7 @@ private fun DisplayPreviewMenu() {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colors.background
         ) {
-            MainScreen(shouldLoadMenu = { true })
+            MainScreen(shouldLoadMenu = { true }, accountViewModel = null)
         }
     }
 }

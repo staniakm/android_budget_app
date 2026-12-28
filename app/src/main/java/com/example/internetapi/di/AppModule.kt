@@ -22,16 +22,17 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideOkHttpClient() = if (BuildConfig.DEBUG) {
-        val loginInterceptor = HttpLoggingInterceptor()
-        loginInterceptor.setLevel(HttpLoggingInterceptor.Level.BASIC)
-        OkHttpClient.Builder()
-            .addInterceptor(loginInterceptor)
-            .build()
-    } else {
-        OkHttpClient.Builder().build()
+    fun provideOkHttpClient(baseUrl: String): OkHttpClient {
+        // Retrofit keeps its first address, so a changed one is applied to each request.
+        val builder = OkHttpClient.Builder()
+            .addInterceptor(CurrentBaseUrlInterceptor(baseUrl) { Constant.BASE_URL })
+        if (BuildConfig.DEBUG) {
+            val loginInterceptor = HttpLoggingInterceptor()
+            loginInterceptor.setLevel(HttpLoggingInterceptor.Level.BASIC)
+            builder.addInterceptor(loginInterceptor)
+        }
+        return builder.build()
     }
-
 
     @Singleton
     @Provides

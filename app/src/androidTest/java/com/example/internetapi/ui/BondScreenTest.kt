@@ -140,6 +140,7 @@ class BondScreenTest {
             )
         )
         openList("EDO0136")
+        expand("EDO0136")
         waitFor(hasText("Main"))
 
         val texts = cardTexts("EDO0136")
@@ -197,6 +198,7 @@ class BondScreenTest {
         bonds.items = listOf(bondOf(1, "OTS0101", accountId = 7), bondOf(2, "OTS0202", accountId = 99))
         openList("OTS0101")
         // Accounts are loaded once the known name is visible.
+        expand("OTS0101")
         waitFor(hasText("Savings"))
 
         assertRow(
@@ -258,6 +260,7 @@ class BondScreenTest {
         val owner = resumedOwner()
         openScreen(owner)
         waitFor(hasText("OTS0101"))
+        expand("OTS0101")
         waitFor(hasText("Main"))
         val bondLoads = bonds.loads
         val accountLoads = accounts.loads
@@ -294,6 +297,8 @@ class BondScreenTest {
         bonds.items = listOf(bondOf(1, "OTS0101"))
         val screen = screenContent(fontScale = 2f)
         composeRule.setContent { Box(Modifier.requiredWidth(360.dp)) { screen() } }
+        waitFor(hasText("OTS0101"))
+        expand("OTS0101")
         waitFor(hasText(name))
 
         composeRule.onNodeWithText(name).performScrollTo().assertIsDisplayed()
@@ -303,6 +308,92 @@ class BondScreenTest {
         val label = layouts.single()
         assertEquals("Lines of the label, ${label.size.width} px wide", 1, label.lineCount)
         assertFalse("Label is cut off at ${label.size.width} px", label.hasVisualOverflow)
+    }
+
+    // Collapsed cards
+
+    @Test
+    fun activeCard_isCollapsedByDefault() {
+        val bond = rorBond().copy(margin = BigDecimal("1.50"), earlyRedemptionFee = BigDecimal("2.00"))
+        bonds.items = listOf(bond)
+        openList(ROR_SERIES)
+        composeRule.waitForIdle()
+
+        val texts = collapsedTexts(ROR_SERIES)
+        val summary = context.getString(R.string.bond_summary, 3, money("300.00"))
+        assertTrue("$summary not in $texts", summary in texts)
+        assertRow(texts, R.string.bond_maturity_date, bond.maturityDate)
+        assertRow(texts, R.string.bond_current_value, money("304.00"))
+        assertTrue("$texts", SHOW_DETAILS in texts)
+        assertFalse("$texts", HIDE_DETAILS in texts)
+        assertAbsent(texts, *detailLabels)
+    }
+
+    @Test
+    fun activeCard_showsAllRowsAndActionsOnlyWhileExpanded() {
+        val bond = rorBond().copy(margin = BigDecimal("1.50"), earlyRedemptionFee = BigDecimal("2.00"))
+        bonds.items = listOf(bond)
+        openList(ROR_SERIES)
+
+        toggleDetails(ROR_SERIES, SHOW_DETAILS)
+        val expanded = collapsedTexts(ROR_SERIES)
+        detailLabels.forEach { assertTrue("${text(it)} not in $expanded", text(it) in expanded) }
+        assertFalse("$expanded", SHOW_DETAILS in expanded)
+
+        toggleDetails(ROR_SERIES, HIDE_DETAILS)
+        val collapsed = collapsedTexts(ROR_SERIES)
+        assertAbsent(collapsed, *detailLabels)
+        assertTrue("$collapsed", SHOW_DETAILS in collapsed)
+    }
+
+    @Test
+    fun collapsedCard_keepsWarningsAndHints() {
+        val missing = bondOf(1, "OTS0101").copy(missingRates = listOf(2, 3))
+        val estimated = bondOf(2, "OTS0202", valuation = valuationOf(estimated = true))
+        bonds.items = listOf(missing, estimated, maturedBond().copy(id = 3, series = "OTS0303"))
+        openList("OTS0101")
+
+        val message = context.getString(R.string.bond_missing_rates, "2, 3")
+        assertTrue(message in collapsedTexts("OTS0101"))
+        val estimatedTexts = collapsedTexts("OTS0202")
+        assertRow(estimatedTexts, R.string.bond_current_value_estimated, money("304.00"))
+        assertTrue(text(R.string.bond_estimated_hint) in estimatedTexts)
+        val matured = collapsedTexts("OTS0303")
+        assertTrue("$matured", text(R.string.bond_matured) in matured)
+        assertTrue("$matured", SHOW_DETAILS in matured)
+    }
+
+    @Test
+    fun expandedCard_isPerCardAndSurvivesRecreationAndReload() {
+        bonds.items = listOf(bondOf(1, "OTS0101"), bondOf(2, "OTS0202"))
+        val owner = resumedOwner()
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent(screenContent(owner))
+        waitFor(hasText("OTS0101"))
+        toggleDetails("OTS0101", SHOW_DETAILS)
+        assertTrue(SHOW_DETAILS in collapsedTexts("OTS0202"))
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        waitFor(hasText("OTS0101"))
+        assertTrue(HIDE_DETAILS in collapsedTexts("OTS0101"))
+        assertTrue(SHOW_DETAILS in collapsedTexts("OTS0202"))
+
+        bonds.items = listOf(bondOf(1, "OTS0101", quantity = 5), bondOf(2, "OTS0202"))
+        resumeAgain(owner)
+        waitFor(hasText(context.getString(R.string.bond_summary, 5, money("500.00"))))
+        assertTrue(HIDE_DETAILS in collapsedTexts("OTS0101"))
+        assertTrue(SHOW_DETAILS in collapsedTexts("OTS0202"))
+    }
+
+    @Test
+    fun closedCard_hasNoDetailsButton() {
+        bonds.closedItems = listOf(closedRor(price = "100.00"))
+        openClosed(CLOSED_SERIES)
+
+        val texts = collapsedTexts(CLOSED_SERIES)
+        assertTrue(text(R.string.bond_redeemed_on) in texts)
+        assertFalse(SHOW_DETAILS in texts)
+        assertFalse(HIDE_DETAILS in texts)
     }
 
     // Valuation
@@ -409,12 +500,12 @@ class BondScreenTest {
         val redeem = text(R.string.bond_redeem)
         // All three bonds are complete and unsettled, so each of them can be deleted too.
         val delete = text(R.string.bond_delete)
-        assertEquals(listOf(redeem, delete).sorted(), cardButtons("OTS0101").sorted())
+        assertEquals(listOf(HIDE_DETAILS, redeem, delete).sorted(), cardButtons("OTS0101").sorted())
         assertEquals(
-            listOf(text(R.string.bond_edit_rates), redeem, delete).sorted(),
+            listOf(HIDE_DETAILS, text(R.string.bond_edit_rates), redeem, delete).sorted(),
             cardButtons(ROR_SERIES).sorted()
         )
-        assertEquals(listOf(redeem, delete).sorted(), cardButtons("TOS0303").sorted())
+        assertEquals(listOf(HIDE_DETAILS, redeem, delete).sorted(), cardButtons("TOS0303").sorted())
     }
 
     @Test
@@ -645,6 +736,7 @@ class BondScreenTest {
     fun ratesForm_cancelKeepsListPosition() {
         bonds.items = (11L..16L).map { bondOf(it, "OTS$it") } + rorBond() + (17L..19L).map { bondOf(it, "OTS$it") }
         openList("OTS11")
+        expand(ROR_SERIES)
         scrollToRatesButton()
         val positionBefore = topOf(ratesButton())
         composeRule.onNode(ratesButton()).performClick()
@@ -662,6 +754,7 @@ class BondScreenTest {
         val restorationTester = StateRestorationTester(composeRule)
         restorationTester.setContent(screenContent())
         waitFor(hasText(ROR_SERIES))
+        expand(ROR_SERIES)
         showRates()
         typeRate(2, "4,25")
         typeRate(3, "3,75")
@@ -2097,6 +2190,7 @@ class BondScreenTest {
         resumeAgain(owner)
         waitFor(hasText("OTS0202"))
 
+        expand("OTS0202")
         composeRule.onNode(deleteButton("OTS0202")).assertIsNotEnabled()
         gate.complete(Unit)
         waitFor(deleteButton("OTS0202") and isEnabled())
@@ -2538,6 +2632,7 @@ class BondScreenTest {
     private fun openDelete(series: String, owner: LifecycleOwner? = null) {
         openScreen(owner)
         waitFor(hasText(series))
+        expand(series)
         waitFor(hasText("Main"))
         showDelete(series)
     }
@@ -2546,6 +2641,7 @@ class BondScreenTest {
         hasText(text(R.string.bond_delete)) and hasClickAction() and hasAnySibling(hasText(series))
 
     private fun showDelete(series: String) {
+        expand(series)
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(deleteButton(series))
         composeRule.onNode(deleteButton(series)).performScrollTo().performClick()
         waitFor(hasTestTag(BondTestTags.DeleteConfirm))
@@ -2565,6 +2661,7 @@ class BondScreenTest {
     }
 
     private fun togglePayouts(series: String, label: Int) {
+        expand(series)
         val button = hasText(text(label)) and hasClickAction() and hasAnySibling(hasText(series))
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(button)
         composeRule.onNode(button).performScrollTo().performClick()
@@ -2654,6 +2751,7 @@ class BondScreenTest {
         bonds.items = listOf(bond)
         openScreen(owner)
         waitFor(hasText(bond.series))
+        expand(bond.series)
         // The account name is on the card, which is gone once the form is open.
         waitFor(hasText("Main"))
         showRates()
@@ -2786,10 +2884,42 @@ class BondScreenTest {
         }
     }
 
+    /** Opens the details of an active card. A card without the button, or already open, is left as it is. */
+    private fun expand(series: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(series))
+        if (composeRule.onAllNodes(detailsButton(series, SHOW_DETAILS)).fetchSemanticsNodes().isNotEmpty()) {
+            toggleDetails(series, SHOW_DETAILS)
+        }
+    }
+
+    private fun detailsButton(series: String, label: String): SemanticsMatcher =
+        hasText(label) and hasClickAction() and hasAnySibling(hasText(series))
+
+    /** A snackbar may cover the button, so it is not tapped. */
+    private fun toggleDetails(series: String, label: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(series))
+        composeRule.onNode(detailsButton(series, label)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private val detailLabels = intArrayOf(
+        R.string.deposit_account, R.string.bond_purchase_price, R.string.bond_purchase_date,
+        R.string.bond_current_rate, R.string.bond_margin, R.string.bond_fee, R.string.bond_accrued,
+        R.string.bond_if_redeemed_today, R.string.bond_edit_rates, R.string.bond_redeem, R.string.bond_delete
+    )
+
     /** All texts of one card in display order. Each Card is a semantics node of its own. */
     private fun cardTexts(series: String): List<String> = textsOf(cardNode(series))
 
+    /** The texts of a card without opening its details first. */
+    private fun collapsedTexts(series: String): List<String> = textsOf(shownCardNode(series))
+
     private fun cardNode(series: String): SemanticsNode {
+        expand(series)
+        return shownCardNode(series)
+    }
+
+    private fun shownCardNode(series: String): SemanticsNode {
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(series))
         return composeRule.onNodeWithText(series).fetchSemanticsNode().parent!!
     }
@@ -2881,6 +3011,7 @@ class BondScreenTest {
     }
 
     private fun showRedeem(series: String) {
+        expand(series)
         val button = hasText(text(R.string.bond_redeem)) and hasClickAction() and hasAnySibling(hasText(series))
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(button)
         // A snackbar may cover the button, so it is not tapped.
@@ -2969,6 +3100,8 @@ class BondScreenTest {
     }
 }
 
+private const val SHOW_DETAILS = "Pokaż szczegóły"
+private const val HIDE_DETAILS = "Ukryj szczegóły"
 private const val CREATED_SERIES = "NEW0136"
 private const val ROR_SERIES = "ROR0202"
 private const val ROR_ID = 2L

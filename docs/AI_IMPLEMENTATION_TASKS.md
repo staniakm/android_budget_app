@@ -672,6 +672,19 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ---
 
+## TASK-34: Menu summary, month switcher, compact investment cards (P2)
+
+**Status:** TESTING
+
+- [x] The menu shows tiles with the total balance and the spending of the selected month.
+- [x] The month switcher uses arrows and the month name; the next arrow is disabled on the current month.
+- [x] Active deposit and bond cards are collapsed, with details and actions on demand.
+- [x] A changed server address applies without restarting the app (`CurrentBaseUrlInterceptor`).
+- [x] Full run: 272 of 273 passed; the one outdated assertion was fixed and rerun alone.
+- [ ] Minor, open: percentages still use a dot (`5.25%`).
+
+---
+
 ## Suggested Execution Order
 
 1. TASK-01

@@ -3,6 +3,11 @@ package com.example.internetapi.ui
 import android.content.Context
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -95,6 +100,7 @@ class DepositScreenTest {
             MaterialTheme { DepositScreen(depositViewModel, accountViewModel) }
         }
         waitForText("Lokata A")
+        expandDetails()
     }
 
     @Test
@@ -364,6 +370,15 @@ class DepositScreenTest {
 
     private fun errorBody(message: String) = """{"code":"BAD_REQUEST","message":"$message"}"""
 
+    /** The rows and actions of an active card are shown only after its details are opened. */
+    private fun expandDetails() {
+        val show = hasText("Pokaż szczegóły") and hasClickAction()
+        if (composeRule.onAllNodes(show).fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNode(show).performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+    }
+
     private fun openCloseDialog() {
         composeRule.onNode(hasText(text(R.string.deposit_close)) and hasClickAction()).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.deposit_close_bank_hint)).assertExists()
@@ -531,6 +546,144 @@ class DepositScreenLoadTest {
     private companion object {
         const val LOAD_ERROR = """{"code":"INTERNAL_ERROR","message":"Database is down"}"""
     }
+}
+
+/** Active cards show a summary until their details are opened. */
+@RunWith(AndroidJUnit4::class)
+class DepositScreenCardsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val deposits = FakeDeposits()
+    private val accounts = FakeAccounts()
+
+    @Test
+    fun activeCard_isCollapsedByDefault() {
+        openScreen()
+
+        summaryTexts("10000.00").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        composeRule.onNodeWithText("Pokaż szczegóły").assertIsDisplayed()
+        composeRule.onNodeWithText("Ukryj szczegóły").assertDoesNotExist()
+        assertDetails(shown = false)
+    }
+
+    @Test
+    fun activeCard_showsAllRowsAndActionsOnlyWhileExpanded() {
+        openScreen()
+
+        toggle("Pokaż szczegóły", "Lokata A")
+        assertDetails(shown = true)
+        summaryTexts("10000.00").forEach { composeRule.onNodeWithText(it).assertExists() }
+
+        toggle("Ukryj szczegóły", "Lokata A")
+        assertDetails(shown = false)
+    }
+
+    @Test
+    fun expandedCard_isPerCardAndSurvivesRecreationAndReload() {
+        deposits.active = listOf(depositOf(1, "Lokata A"), depositOf(4, "Lokata C"))
+        val owner = CardsLifecycle()
+        composeRule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
+        val depositViewModel = DepositViewModel(DepositRepository(deposits))
+        val accountViewModel = AccountViewModel(AccountRepository(accounts))
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                MaterialTheme { DepositScreen(depositViewModel, accountViewModel) }
+            }
+        }
+        waitForText("Lokata A")
+        toggle("Pokaż szczegóły", "Lokata A")
+        assertButton("Pokaż szczegóły", "Lokata C")
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        waitForText("Lokata A")
+        assertButton("Ukryj szczegóły", "Lokata A")
+        assertButton("Pokaż szczegóły", "Lokata C")
+
+        deposits.active = listOf(
+            depositOf(1, "Lokata A").copy(name = "Lokata po zmianie"),
+            depositOf(4, "Lokata C")
+        )
+        composeRule.runOnUiThread {
+            owner.registry.currentState = Lifecycle.State.CREATED
+            owner.registry.currentState = Lifecycle.State.RESUMED
+        }
+        waitForText("Lokata po zmianie")
+        assertButton("Ukryj szczegóły", "Lokata po zmianie")
+        assertButton("Pokaż szczegóły", "Lokata C")
+    }
+
+    @Test
+    fun closedCard_hasNoDetailsButton() {
+        openScreen()
+        composeRule.onNodeWithText(context.getString(R.string.deposits_closed)).performClick()
+        waitForText("Lokata B")
+
+        composeRule.onNodeWithText(context.getString(R.string.deposit_closed_date)).assertExists()
+        composeRule.onNodeWithText("Pokaż szczegóły").assertDoesNotExist()
+        composeRule.onNodeWithText("Ukryj szczegóły").assertDoesNotExist()
+    }
+
+    /** Name, summary line, end date and net profit at maturity. */
+    private fun summaryTexts(amount: String) = listOf(
+        "Lokata A",
+        context.getString(R.string.deposit_summary, money(amount), formatPercent(BigDecimal("5.25"))),
+        context.getString(R.string.deposit_end_date),
+        "2027-03-01",
+        money("104.85")
+    )
+
+    private fun assertDetails(shown: Boolean) {
+        val texts = listOf(
+            R.string.deposit_account, R.string.deposit_start_date, R.string.deposit_accrued,
+            R.string.deposit_lost, R.string.deposit_auto_renew, R.string.deposit_close
+        ).map { context.getString(it) } + listOf("35.96", "10104.85", "14.56", "90.29").map { money(it) }
+        texts.forEach {
+            val count = composeRule.onAllNodesWithText(it).fetchSemanticsNodes().size
+            assertEquals("Nodes with $it", if (shown) 1 else 0, count)
+        }
+        val switches = composeRule.onAllNodes(hasTestTag(DepositTestTags.AutoRenew)).fetchSemanticsNodes().size
+        assertEquals(if (shown) 1 else 0, switches)
+    }
+
+    private fun button(label: String, name: String) =
+        hasText(label) and hasClickAction() and hasAnySibling(hasText(name))
+
+    private fun assertButton(label: String, name: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
+        composeRule.onNode(button(label, name)).assertExists()
+    }
+
+    private fun toggle(label: String, name: String) {
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
+        composeRule.onNode(button(label, name)).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun openScreen() {
+        val depositViewModel = DepositViewModel(DepositRepository(deposits))
+        val accountViewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.setContent {
+            MaterialTheme { DepositScreen(depositViewModel, accountViewModel) }
+        }
+        waitForText("Lokata A")
+        composeRule.waitForIdle()
+    }
+
+    private fun waitForText(value: String) {
+        composeRule.waitUntil(5_000L) { composeRule.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun money(value: String) = formatMoney(BigDecimal(value))
+}
+
+private class CardsLifecycle : LifecycleOwner {
+    val registry = LifecycleRegistry(this)
+
+    override fun getLifecycle(): Lifecycle = registry
 }
 
 /** The key which lets the server save a repeated request of one open form only once. */

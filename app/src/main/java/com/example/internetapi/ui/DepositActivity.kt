@@ -148,6 +148,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var expandedCards by rememberSaveable { mutableStateOf(ArrayList<String>()) }
     var showForm by rememberSaveable { mutableStateOf(false) }
     var closingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -289,7 +290,12 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                     }
                     if (selectedTab == 0) {
                         InvestmentList(items = deposits, emptyMessage = R.string.deposits_empty_active, key = { it.id }) {
+                            val cardKey = it.id.toString()
                             ActiveDepositCard(
+                                expanded = cardKey in expandedCards,
+                                onToggleDetails = {
+                                    expandedCards = ArrayList(if (cardKey in expandedCards) expandedCards - cardKey else expandedCards + cardKey)
+                                },
                                 deposit = it,
                                 accountName = accountName(accounts, it.accountId),
                                 enabled = !isMutating,
@@ -334,10 +340,10 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
 }
 
 @Composable
-private fun DepositHeader(name: String, accountName: String, amount: BigDecimal, annualRate: BigDecimal) {
+private fun DepositHeader(name: String, accountName: String?, amount: BigDecimal, annualRate: BigDecimal) {
     Text(text = name, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
     Text(text = stringResource(id = R.string.deposit_summary, amount.asMoney(), formatPercent(annualRate)))
-    LabelValue(R.string.deposit_account, accountName)
+    accountName?.let { LabelValue(R.string.deposit_account, it) }
 }
 
 @Composable
@@ -345,11 +351,19 @@ private fun ActiveDepositCard(
     deposit: DepositDetails,
     accountName: String,
     enabled: Boolean,
+    expanded: Boolean,
+    onToggleDetails: () -> Unit,
     onAutoRenewChange: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
     InvestmentCard {
-        DepositHeader(deposit.name, accountName, deposit.amount, deposit.annualRate)
+        DepositHeader(deposit.name, accountName.takeIf { expanded }, deposit.amount, deposit.annualRate)
+        if (!expanded) {
+            LabelValue(R.string.deposit_end_date, deposit.endDate)
+            LabelValue(R.string.deposit_net_at_maturity, deposit.atMaturity.netInterest.asMoney(), bold = true)
+        }
+        DetailsToggle(expanded, onToggleDetails)
+        if (!expanded) return@InvestmentCard
         LabelValue(R.string.deposit_start_date, deposit.startDate)
         LabelValue(R.string.deposit_end_date, deposit.endDate)
         LabelValue(R.string.deposit_accrued, deposit.accruedInterest.asMoney())

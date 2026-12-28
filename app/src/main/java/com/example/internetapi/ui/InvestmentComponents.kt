@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.TextButton
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -255,3 +256,10 @@ internal fun DateRow(
 }
 
 private fun LocalDate.toEpochMillis(): Long = atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+@Composable
+internal fun DetailsToggle(expanded: Boolean, onToggle: () -> Unit) {
+    TextButton(onClick = onToggle) {
+        Text(text = stringResource(id = if (expanded) R.string.hide_details else R.string.show_details))
+    }
+}

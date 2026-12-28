@@ -1,5 +1,12 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.IconButton
+import androidx.compose.material.Icon
+import androidx.compose.ui.res.stringResource
+import com.example.internetapi.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,21 +20,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.internetapi.config.DateFormatter
 import java.time.LocalDate
 
 data class MonthSwitcherLabels(
-    val previous: String,
     val current: String,
-    val next: String,
+    val isCurrentMonth: Boolean,
+)
+
+// Listed here, because the standalone month form is not available for every locale.
+private val monthNames = listOf(
+    "Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec",
+    "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"
 )
 
 fun monthSwitcherLabels(baseDate: LocalDate = LocalDate.now(), monthOffset: Int): MonthSwitcherLabels {
     val date = baseDate.withDayOfMonth(1).plusMonths(monthOffset.toLong())
     return MonthSwitcherLabels(
-        previous = date.minusMonths(1).format(DateFormatter.yyyymm),
-        current = date.format(DateFormatter.yyyymm),
-        next = date.plusMonths(1).format(DateFormatter.yyyymm),
+        current = "${monthNames[date.monthValue - 1]} ${date.year}",
+        isCurrentMonth = monthOffset == 0,
     )
 }
 
@@ -46,11 +56,15 @@ fun UnifiedMonthSwitcher(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onPrevious) { Text(text = labels.previous) }
+            IconButton(onClick = onPrevious) {
+                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_month))
+            }
             TextButton(onClick = onCurrent) {
                 Text(text = labels.current, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.button)
             }
-            TextButton(onClick = onNext) { Text(text = labels.next) }
+            IconButton(onClick = onNext, enabled = !labels.isCurrentMonth) {
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_month))
+            }
         }
     }
 }
