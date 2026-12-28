@@ -738,3 +738,7 @@ Status: TESTING. Budget summary card and clearer category cards; JVM and 19 budg
 ## TASK-44
 
 Status: TESTING. Categories and media screens match the account screens; JVM and 18 category/media tests pass, checked on the local API.
+
+## TASK-45
+
+Status: TESTING. Budget edit and new expense screens use the receipt layout; JVM and 24 affected screen tests pass.

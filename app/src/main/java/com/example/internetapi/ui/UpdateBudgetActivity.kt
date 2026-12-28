@@ -1,7 +1,6 @@
 package com.example.internetapi.ui
 
 import com.example.internetapi.ui.theme.InternetApiTheme
-import com.example.internetapi.config.formatQuantity
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -102,7 +100,7 @@ private object UpdateBudgetDefaults {
 }
 
 @Composable
-private fun UpdateBudgetScreen(
+internal fun UpdateBudgetScreen(
     viewModel: BudgetViewModel,
     budget: MonthBudget,
     onFinished: (UpdateBudgetResponse?) -> Unit,
@@ -194,6 +192,7 @@ private fun UpdateBudgetScreen(
                         value = plannedText,
                         onValueChange = { plannedText = it },
                         label = { Text(text = "Plan") },
+                        trailingIcon = { Text("zł") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
@@ -252,74 +251,36 @@ private fun BudgetHeader(
                 fontWeight = FontWeight.SemiBold
             )
 
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(text = stringResource(id = com.example.internetapi.R.string.money_spend), modifier = Modifier.weight(0.4f))
-                Text(text = formatMoney(budget.spent), modifier = Modifier.weight(0.6f))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeaderColumn(
+                    stringResource(id = com.example.internetapi.R.string.money_spend),
+                    formatMoney(budget.spent),
+                    Modifier.weight(1f)
+                )
+                HeaderColumn(
+                    stringResource(id = com.example.internetapi.R.string.money_planned),
+                    formatMoney(budget.planned),
+                    Modifier.weight(1f)
+                )
+                HeaderColumn("Wykorzystano", "${budget.percentage}%", Modifier.weight(1f))
             }
 
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = com.example.internetapi.R.string.budget_percentage_used),
-                    modifier = Modifier.weight(0.4f)
-                )
-                Text(text = "${budget.percentage} %", modifier = Modifier.weight(0.6f))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = stringResource(id = com.example.internetapi.R.string.money_planned),
-                    modifier = Modifier.weight(0.4f)
-                )
-                Text(text = formatMoney(budget.planned), modifier = Modifier.weight(0.3f))
-                Button(
-                    onClick = onEditPlanned,
-                    modifier = Modifier.weight(0.3f)
-                ) {
-                    Text(text = stringResource(id = com.example.internetapi.R.string.edit))
-                }
+            TextButton(onClick = onEditPlanned, modifier = Modifier.align(Alignment.End)) {
+                Text(text = stringResource(id = com.example.internetapi.R.string.edit))
             }
         }
     }
 }
 
 @Composable
-private fun BudgetItemCard(item: InvoiceDetails) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = 4.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = item.productName,
-                modifier = Modifier.weight(0.28f),
-                style = MaterialTheme.typography.body1
-            )
-            Text(
-                text = formatMoney(item.totalPrice),
-                modifier = Modifier.weight(0.24f),
-                style = MaterialTheme.typography.body1,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = formatQuantity(item.quantity),
-                modifier = Modifier.weight(0.24f),
-                style = MaterialTheme.typography.body1
-            )
-            Text(
-                text = formatMoney(item.price),
-                modifier = Modifier.weight(0.24f),
-                style = MaterialTheme.typography.body1
-            )
-        }
+private fun HeaderColumn(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(text = label, style = MaterialTheme.typography.caption)
+        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
     }
+}
+
+@Composable
+private fun BudgetItemCard(item: InvoiceDetails) {
+    ProductRow(item.productName, item.totalPrice, item.quantity, item.price, item.discount)
 }

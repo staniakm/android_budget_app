@@ -1,9 +1,6 @@
 package com.example.internetapi.ui
 
-import java.math.BigDecimal
 import com.example.internetapi.ui.theme.InternetApiTheme
-import com.example.internetapi.config.formatQuantity
-import com.example.internetapi.config.formatMoney
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -12,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -102,7 +98,7 @@ internal fun InvoiceDetailsScreen(
             ) {
                 item {
                     val total = items.takeIf { it.isNotEmpty() }?.sumOf { it.totalPrice }
-                    InvoiceHeader(shopName = shopName, date = date, total = total)
+                    ReceiptHeader(shopName = shopName, date = date, total = total)
                 }
 
                 if (!isLoading && items.isEmpty()) {
@@ -124,48 +120,6 @@ internal fun InvoiceDetailsScreen(
 }
 
 @Composable
-private fun InvoiceHeader(shopName: String?, date: String?, total: BigDecimal?) {
-    if (shopName.isNullOrBlank() && date == null && total == null) return
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            if (!shopName.isNullOrBlank()) {
-                Text(text = shopName, style = MaterialTheme.typography.h6)
-            }
-            if (date != null) {
-                Text(text = formatDay(date), style = MaterialTheme.typography.caption)
-            }
-            if (total != null) {
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(text = "Razem", modifier = Modifier.weight(1f), style = MaterialTheme.typography.subtitle1)
-                    Text(text = formatMoney(total), style = MaterialTheme.typography.h6)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun InvoiceDetailsRow(detail: InvoiceDetails) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 3.dp) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = detail.productName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.body1
-                )
-                Text(text = formatMoney(detail.totalPrice), style = MaterialTheme.typography.body1)
-            }
-            Text(
-                text = "${formatQuantity(detail.quantity)} × ${formatMoney(detail.price)}",
-                style = MaterialTheme.typography.caption
-            )
-            if (detail.discount.signum() != 0) {
-                Text(text = "Rabat: ${formatMoney(detail.discount)}", style = MaterialTheme.typography.caption)
-            }
-        }
-    }
+    ProductRow(detail.productName, detail.totalPrice, detail.quantity, detail.price, detail.discount)
 }

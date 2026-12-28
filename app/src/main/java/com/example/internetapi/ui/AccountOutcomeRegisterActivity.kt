@@ -1,7 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.OutlinedButton
 import com.example.internetapi.ui.theme.InternetApiTheme
-import com.example.internetapi.config.formatQuantity
 import com.example.internetapi.config.formatMoney
 import android.content.pm.ActivityInfo
 import android.os.Bundle
@@ -30,7 +30,6 @@ import androidx.compose.material.DismissValue
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FloatingActionButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
@@ -107,7 +106,7 @@ class AccountOutcomeRegisterActivity : AppCompatActivity() {
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
-private fun AccountOutcomeRegisterScreen(
+internal fun AccountOutcomeRegisterScreen(
     viewModel: AccountOutcomeViewModel,
     accountId: Int,
     accountName: String?,
@@ -261,14 +260,7 @@ private fun AccountOutcomeRegisterScreen(
     }
 
     Scaffold(
-        scaffoldState = scaffoldState,
-        floatingActionButton = {
-            if (invoice != null) {
-                FloatingActionButton(onClick = { showAddItemDialog = true }) {
-                    Text(text = "+")
-                }
-            }
-        }
+        scaffoldState = scaffoldState
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -281,20 +273,6 @@ private fun AccountOutcomeRegisterScreen(
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = {
-                        hideElements(
-                            onUpdateInvoice = { invoice = it },
-                            onUpdateInvoiceItems = { invoiceItems = it },
-                            onUpdateShopItems = { shopItems = it },
-                            onUpdateShowAddItemDialog = { showAddItemDialog = it }
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(text = stringResource(id = R.string.cancel_outcome))
-                }
-
                 if (invoice == null) {
                     Button(
                         onClick = {
@@ -306,10 +284,10 @@ private fun AccountOutcomeRegisterScreen(
                         Text(text = stringResource(id = R.string.create_outcome))
                     }
                 } else {
-                    HeaderRow(
-                        date = invoice?.date.toString(),
-                        shop = invoice?.shop?.name.orEmpty(),
-                        total = formatMoney(total)
+                    ReceiptHeader(
+                        shopName = invoice?.shop?.name,
+                        date = invoice?.date?.toString(),
+                        total = total
                     )
 
                     LazyColumn(
@@ -349,6 +327,13 @@ private fun AccountOutcomeRegisterScreen(
                         }
                     }
 
+                    OutlinedButton(
+                        onClick = { showAddItemDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = stringResource(id = R.string.add_product))
+                    }
+
                     Button(
                         onClick = {
                             if (invoiceItems.isEmpty()) {
@@ -375,6 +360,20 @@ private fun AccountOutcomeRegisterScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(text = stringResource(id = R.string.save_outcome))
+                    }
+
+                    TextButton(
+                        onClick = {
+                            hideElements(
+                                onUpdateInvoice = { invoice = it },
+                                onUpdateInvoiceItems = { invoiceItems = it },
+                                onUpdateShopItems = { shopItems = it },
+                                onUpdateShowAddItemDialog = { showAddItemDialog = it }
+                            )
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(text = stringResource(id = R.string.cancel_outcome))
                     }
                 }
             }
@@ -659,62 +658,6 @@ private fun hideElements(
 }
 
 @Composable
-private fun HeaderRow(
-    date: String,
-    shop: String,
-    total: String,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = date, modifier = Modifier.weight(0.3f), style = MaterialTheme.typography.body1)
-        Text(text = shop, modifier = Modifier.weight(0.45f), style = MaterialTheme.typography.body1)
-        Text(text = total, modifier = Modifier.weight(0.25f), style = MaterialTheme.typography.body1, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
 private fun InvoiceItemCard(item: InvoiceItem) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = item.shopItem.name,
-                    modifier = Modifier.weight(0.65f),
-                    style = MaterialTheme.typography.subtitle1,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Suma: ${formatMoney(item.totalPrice())}",
-                    modifier = Modifier.weight(0.35f),
-                    style = MaterialTheme.typography.body2
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Ilość: ${formatQuantity(item.amount)}",
-                    modifier = Modifier.weight(0.3f),
-                    style = MaterialTheme.typography.body2
-                )
-                Text(
-                    text = "Cena: ${formatMoney(item.price)}",
-                    modifier = Modifier.weight(0.35f),
-                    style = MaterialTheme.typography.body2
-                )
-                Text(
-                    text = "Rabat: ${formatMoney(item.discount)}",
-                    modifier = Modifier.weight(0.35f),
-                    style = MaterialTheme.typography.body2
-                )
-            }
-        }
-    }
+    ProductRow(item.shopItem.name, item.totalPrice(), item.amount, item.price, item.discount)
 }
