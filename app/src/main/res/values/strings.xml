@@ -239,4 +239,5 @@
     <string name="hide_details">Ukryj szczegóły</string>
     <string name="deposit_net_at_maturity">Zysk netto na koniec</string>
     <string name="add_action">Dodaj</string>
+    <string name="label_date">Data</string>
 </resources>

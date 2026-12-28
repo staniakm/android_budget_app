@@ -70,7 +70,7 @@ class AccountUpdateActivity : AppCompatActivity() {
                         account = acc,
                         viewModel = accountViewModel,
                         initialName = acc.name,
-                        initialMoney = acc.moneyAmount.toString(),
+                        initialMoney = acc.moneyAmount.toPlainString().replace('.', ','),
                         onFinished = ::updateAdapter
                     )
                 }
@@ -150,9 +150,10 @@ private fun AccountUpdateScreen(
                 onValueChange = { moneyText = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(text = stringResource(id = R.string.account_money)) },
+                trailingIcon = { Text("zł") },
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Done,
-                    keyboardType = KeyboardType.Text
+                    keyboardType = KeyboardType.Decimal
                 ),
                 singleLine = true
             )

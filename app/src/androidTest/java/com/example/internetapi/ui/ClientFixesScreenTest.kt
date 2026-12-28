@@ -1,5 +1,10 @@
 package com.example.internetapi.ui
 
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
+import androidx.test.espresso.Espresso.onView
+import androidx.compose.ui.semantics.SemanticsProperties
+import android.widget.DatePicker
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.assertHasClickAction
 import java.util.concurrent.ConcurrentHashMap
@@ -1512,6 +1517,168 @@ class ClientFixesAccountDetailsMonthTest {
         const val DASH = "—"
         const val INCOME_PLACEHOLDER = "income placeholder"
         const val OUTCOME_PLACEHOLDER = "outcome placeholder"
+    }
+}
+
+/** The date and amount fields of the income and transfer dialogs. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesDialogFieldsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val today = LocalDate.now()
+    private val other = today.minusDays(40)
+    private val addedDates = CopyOnWriteArrayList<LocalDate>()
+
+    @Before
+    fun prepare() {
+        MonthSelector.month = 0
+        AccountHolder.accounts = mutableListOf()
+        accounts.accounts = listOf(
+            Account(ACCOUNT_ID, "Main", BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO),
+            Account(7, "Savings", BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO)
+        )
+    }
+
+    @After
+    fun resetGlobals() {
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun incomeDate_isAPolishFieldWithoutACalendar() {
+        openIncomeDialog()
+
+        composeRule.dateField().assertIsDisplayed().assert(hasText(polishDate(today)))
+        onView(isAssignableFrom(DatePicker::class.java)).check(doesNotExist())
+    }
+
+    @Test
+    fun confirmedIncomeDate_isShownAndSent() {
+        openIncomeDialog()
+
+        composeRule.pickDate(other, context.getString(R.string.ok))
+
+        composeRule.dateField().assert(hasText(polishDate(other)))
+        enterAmountAndConfirm()
+        composeRule.waitUntil(TIMEOUT) { accounts.addedIncome.size == 1 }
+        assertEquals(listOf(other), addedDates.toList())
+        assertEquals(other.toString(), accounts.addedIncome.single().date)
+    }
+
+    @Test
+    fun cancelledIncomeDate_keepsTheOldOne() {
+        openIncomeDialog()
+        composeRule.pickDate(other, context.getString(R.string.ok))
+
+        composeRule.pickDate(today.minusDays(3), context.getString(R.string.cancel))
+
+        composeRule.dateField().assert(hasText(polishDate(other)))
+        enterAmountAndConfirm()
+        composeRule.waitUntil(TIMEOUT) { accounts.addedIncome.size == 1 }
+        assertEquals(listOf(other), addedDates.toList())
+    }
+
+    @Test
+    fun incomeAmount_startsEmptyWithACurrencySuffix() {
+        openIncomeDialog()
+
+        assertEmptyAmountWithSuffix()
+    }
+
+    @Test
+    fun emptyIncomeAmount_isRejected() {
+        openIncomeDialog()
+
+        confirm()
+
+        composeRule.waitForText(context.getString(R.string.error_invalid_price_or_amount))
+        assertEquals(0, accounts.addedIncome.size)
+    }
+
+    @Test
+    fun transferAmount_startsEmptyWithACurrencySuffix() {
+        openTransferDialog()
+
+        assertEmptyAmountWithSuffix()
+    }
+
+    @Test
+    fun emptyTransferAmount_isRejected() {
+        openTransferDialog()
+
+        confirm()
+
+        composeRule.waitForText(context.getString(R.string.error_invalid_price_or_amount))
+        assertEquals(0, accounts.transfers.size)
+    }
+
+    private fun amountField() =
+        composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.label_value)))
+
+    private fun assertEmptyAmountWithSuffix() {
+        val field = amountField().fetchSemanticsNode()
+        assertEquals("", field.config[SemanticsProperties.EditableText].text)
+        val suffix = composeRule.onNode(hasText("zł") and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(field.boundsInRoot.contains(suffix.boundsInRoot.center))
+    }
+
+    private fun confirm() {
+        composeRule.onNodeWithText(context.getString(R.string.ok))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+
+    private fun enterAmountAndConfirm() {
+        amountField().performTextReplacement("50")
+        confirm()
+    }
+
+    private fun openIncomeDialog() {
+        open()
+        composeRule.chooseAction(context.getString(R.string.add_income))
+        composeRule.waitForText("Salary")
+    }
+
+    private fun openTransferDialog() {
+        open()
+        composeRule.chooseAction(context.getString(R.string.transfer_money))
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_transfer_money))
+    }
+
+    private fun open() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountDetailsScreen(
+                    viewModel = viewModel,
+                    accountId = ACCOUNT_ID,
+                    accountName = "Main",
+                    incomeSum = "0",
+                    outcomeSum = "0",
+                    failedIncomeTypeMessage = "Income types failed",
+                    failedOperationsMessage = "Operations failed",
+                    onOpenIncomeDetails = {},
+                    onOpenOutcomeDetails = {},
+                    onOpenOutcomeRegister = {},
+                    onOpenInvoiceDetails = {},
+                    logTag = "ClientFixesScreenTest",
+                    onTransferMoney = { value, target ->
+                        viewModel.transferMoney(TransferMoneyRequest(ACCOUNT_ID, value, target))
+                    },
+                    onAddIncome = { value, date, description ->
+                        addedDates += date
+                        viewModel.addIncome(AccountIncomeRequest(ACCOUNT_ID, value, date.toString(), description))
+                    }
+                )
+            }
+        }
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 && accounts.loads > 0 }
+        composeRule.waitForIdle()
     }
 }
 

@@ -6,7 +6,6 @@ import androidx.compose.material.FloatingActionButton
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
@@ -57,12 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.internetapi.R
 import com.example.internetapi.config.AccountHolder
-import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.AccountIncomeRequest
 import com.example.internetapi.models.AccountIncome
@@ -465,7 +462,7 @@ internal fun AccountDetailsScreen(
 
     if (showIncomeDialog) {
         val descriptions = incomeTypesResource?.data ?: emptyList()
-        var valueText by rememberSaveable { mutableStateOf("0") }
+        var valueText by rememberSaveable { mutableStateOf("") }
         var selectedYear by rememberSaveable { mutableStateOf(LocalDate.now().year) }
         var selectedMonth by rememberSaveable { mutableStateOf(LocalDate.now().monthValue) }
         var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now().dayOfMonth) }
@@ -480,23 +477,11 @@ internal fun AccountDetailsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = accountName, style = MaterialTheme.typography.body1)
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth(),
-                        factory = { context ->
-                            createDialogDatePicker(context).apply {
-                                init(selectedYear, selectedMonth - 1, selectedDay) { _, y, m, d ->
-                                    selectedYear = y
-                                    selectedMonth = m + 1
-                                    selectedDay = d
-                                }
-                            }
-                        },
-                        update = { picker ->
-                            if (picker.year != selectedYear || picker.month != selectedMonth - 1 || picker.dayOfMonth != selectedDay) {
-                                picker.updateDate(selectedYear, selectedMonth - 1, selectedDay)
-                            }
-                        }
-                    )
+                    DateField(date = LocalDate.of(selectedYear, selectedMonth, selectedDay)) {
+                        selectedYear = it.year
+                        selectedMonth = it.monthValue
+                        selectedDay = it.dayOfMonth
+                    }
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         Box {
@@ -533,6 +518,7 @@ internal fun AccountDetailsScreen(
                         onValueChange = { valueText = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(id = R.string.label_value)) },
+                        trailingIcon = { Text("zł") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
@@ -570,7 +556,7 @@ internal fun AccountDetailsScreen(
     }
 
     if (showTransferDialog) {
-        var valueText by rememberSaveable { mutableStateOf("0") }
+        var valueText by rememberSaveable { mutableStateOf("") }
         // Null until the user chooses, so the preselection follows the loaded accounts.
         var chosenTargetId by rememberSaveable { mutableStateOf<Int?>(null) }
         val selectedTarget = transferTargets.firstOrNull { it.id == chosenTargetId }
@@ -588,6 +574,7 @@ internal fun AccountDetailsScreen(
                         onValueChange = { valueText = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(id = R.string.label_value)) },
+                        trailingIcon = { Text("zł") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
@@ -670,11 +657,6 @@ private fun SumColumn(
         Text(text = value, color = color, style = MaterialTheme.typography.subtitle1)
     }
 }
-
-private fun formatDay(date: String): String =
-    runCatching { LocalDate.parse(date).format(dayFormatter) }.getOrDefault(date)
-
-private val dayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl", "PL"))
 
 @Composable
 private fun AccountOperationCard(

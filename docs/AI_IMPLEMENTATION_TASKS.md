@@ -714,3 +714,7 @@ Status: TESTING. Navy palette for Compose and XML themes; theme test and JVM tes
 ## TASK-38
 
 Status: TESTING. Menu and operation icons, Polish decimal comma in percentages; JVM tests and 204 affected screen tests pass (2 bond tests failed with an enlarged system font and pass at the default size).
+
+## TASK-39
+
+Status: TESTING. Date field with a calendar dialog, empty amount fields with zl, decimal comma in account edit; affected screen tests (57) pass (one failed once on window focus and passed on rerun).

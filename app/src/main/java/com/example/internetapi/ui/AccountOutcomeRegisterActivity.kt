@@ -58,10 +58,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.PopupProperties
 import com.example.internetapi.R
-import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.models.CreateInvoiceResponse
 import com.example.internetapi.models.Invoice
 import com.example.internetapi.models.InvoiceItem
@@ -414,23 +412,11 @@ private fun AccountOutcomeRegisterScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = accountName.orEmpty())
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth(),
-                        factory = { context ->
-                            createDialogDatePicker(context).apply {
-                                init(selectedYear, selectedMonth - 1, selectedDay) { _, y, m, d ->
-                                    selectedYear = y
-                                    selectedMonth = m + 1
-                                    selectedDay = d
-                                }
-                            }
-                        },
-                        update = { picker ->
-                            if (picker.year != selectedYear || picker.month != selectedMonth - 1 || picker.dayOfMonth != selectedDay) {
-                                picker.updateDate(selectedYear, selectedMonth - 1, selectedDay)
-                            }
-                        }
-                    )
+                    DateField(date = LocalDate.of(selectedYear, selectedMonth, selectedDay)) {
+                        selectedYear = it.year
+                        selectedMonth = it.monthValue
+                        selectedDay = it.dayOfMonth
+                    }
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
