@@ -750,3 +750,7 @@ Status: TESTING. Account, category and media name as app bar title; icon add but
 ## TASK-47
 
 Status: TESTING. Changing a product category is sent to the server; the unavailable month expenses option is removed. JVM and 16 category screen tests pass; a real change was not run on the local API.
+
+## TASK-48
+
+Status: TESTING. Chosen dates in deposit and bond forms are shown in Polish; JVM and 166 deposit/bond screen tests pass.

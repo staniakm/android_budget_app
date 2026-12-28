@@ -188,6 +188,19 @@ class DepositScreenTest {
     }
 
     @Test
+    fun create_showsTheChosenStartDayInPolish() {
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).performClick()
+        composeRule.onNode(inCreateForm(text(R.string.deposit_today))).performScrollTo().performClick()
+        onView(withId(android.R.id.button1)).perform(click())
+
+        composeRule.onNode(inCreateForm(polishDate(LocalDate.now()))).assertExists()
+        composeRule.onNode(inCreateForm(LocalDate.now().toString())).assertDoesNotExist()
+    }
+
+    private fun inCreateForm(value: String) =
+        hasText(value) and hasAnyAncestor(hasTestTag(DepositTestTags.Form))
+
+    @Test
     fun create_validatesThenSendsRequestAndReloadsBalances() {
         composeRule.onNodeWithContentDescription(text(R.string.add_action)).performClick()
         composeRule.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
@@ -195,6 +208,7 @@ class DepositScreenTest {
         assertNull(deposits.created)
 
         fillForm("Main")
+        composeRule.onNode(inCreateForm(polishDate(LocalDate.now().plusMonths(3)))).assertExists()
         val loadsBefore = accounts.loads
         composeRule.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
 

@@ -935,6 +935,7 @@ class BondScreenTest {
         closeSoftKeyboard()
         val latestSelectable = pickPurchaseDate(purchaseDate)
         assertEquals(today, latestSelectable)
+        composeRule.onNode(inForm(polishDate(purchaseDate))).assertExists()
         composeRule.onNodeWithTag(BondTestTags.Deduct).performScrollTo().performClick()
         val bondLoads = bonds.loads
         val accountLoads = accounts.loads
@@ -1359,7 +1360,7 @@ class BondScreenTest {
         val limits = pickRedemptionDate(today.minusDays(5))
 
         assertEquals(today.minusDays(30) to today, limits)
-        composeRule.onNode(inRedeemForm(today.minusDays(5).toString())).assertExists()
+        composeRule.onNode(inRedeemForm(polishDate(today.minusDays(5)))).assertExists()
     }
 
     @Test

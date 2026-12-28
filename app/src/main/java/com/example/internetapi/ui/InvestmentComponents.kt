@@ -250,7 +250,7 @@ internal fun DateRow(
             },
             enabled = enabled
         ) {
-            Text(text = date?.toString() ?: stringResource(id = placeholder))
+            Text(text = date?.let(::formatDay) ?: stringResource(id = placeholder))
         }
     }
 }
