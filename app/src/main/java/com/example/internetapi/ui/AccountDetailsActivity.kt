@@ -92,6 +92,7 @@ class AccountDetailsActivity : AppCompatActivity() {
         val income = extras?.getString("income", "0.0").toString()
         val outcome = extras?.getString("outcome", "0.0").toString()
         val accountId = extras?.getInt("accountId") ?: -1
+        supportActionBar?.subtitle = name
 
         setContent {
             InternetApiTheme {
@@ -124,9 +125,11 @@ class AccountDetailsActivity : AppCompatActivity() {
                                 putExtra("accountName", name)
                             }.also { startActivity(it) }
                         },
-                        onOpenInvoiceDetails = { invoiceId ->
+                        onOpenInvoiceDetails = { invoiceId, shopName, date ->
                             Intent(this, InvoiceDetailsActivity::class.java).apply {
                                 putExtra("invoiceId", invoiceId)
+                                putExtra("shopName", shopName)
+                                putExtra("date", date)
                             }.also { startActivity(it) }
                         },
                         logTag = tag,
@@ -187,7 +190,7 @@ internal fun AccountDetailsScreen(
     onOpenIncomeDetails: (String) -> Unit,
     onOpenOutcomeDetails: (String) -> Unit,
     onOpenOutcomeRegister: () -> Unit,
-    onOpenInvoiceDetails: (Long) -> Unit,
+    onOpenInvoiceDetails: (Long, String?, String) -> Unit,
     logTag: String,
     onTransferMoney: (BigDecimal, Int) -> androidx.lifecycle.LiveData<com.example.internetapi.api.Resource<UpdateAccountResponse>>?,
     onAddIncome: (BigDecimal, LocalDate, String) -> androidx.lifecycle.LiveData<com.example.internetapi.api.Resource<List<AccountIncome>>>?,
@@ -387,15 +390,6 @@ internal fun AccountDetailsScreen(
                     contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        Text(
-                            text = accountName,
-                            style = MaterialTheme.typography.h5,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
                     item {
                         Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
                             Column(
@@ -661,7 +655,7 @@ private fun SumColumn(
 @Composable
 private fun AccountOperationCard(
     operation: AccountOperation,
-    onOpenInvoiceDetails: (Long) -> Unit,
+    onOpenInvoiceDetails: (Long, String?, String) -> Unit,
 ) {
     val isOutcome = operation.type == "OUTCOME"
     val fallbackName = stringResource(id = if (isOutcome) R.string.operation_outcome else R.string.operation_income)
@@ -669,7 +663,9 @@ private fun AccountOperationCard(
     EntryRow(
         name = operation.name?.takeUnless { it.isBlank() } ?: fallbackName,
         amount = (if (isOutcome) "-" else "+") + formatMoney(operation.value.abs()),
-        modifier = if (isOutcome) Modifier.clickable { onOpenInvoiceDetails(operation.id) } else Modifier,
+        modifier = if (isOutcome) {
+            Modifier.clickable { onOpenInvoiceDetails(operation.id, operation.name, operation.date) }
+        } else Modifier,
         amountColor = amountColor,
         // Decorative, the sign of the amount says the same.
         leading = {

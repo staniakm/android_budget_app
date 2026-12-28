@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import java.math.BigDecimal
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatQuantity
 import com.example.internetapi.config.formatMoney
@@ -12,10 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +47,8 @@ class InvoiceDetailsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         val invoiceId = intent.extras?.getLong("invoiceId") ?: return
+        val shopName = intent.extras?.getString("shopName")
+        val date = intent.extras?.getString("date")
 
         setContent {
             InternetApiTheme {
@@ -55,7 +56,9 @@ class InvoiceDetailsActivity : AppCompatActivity() {
                     InvoiceDetailsScreen(
                         invoiceId = invoiceId,
                         viewModel = invoiceViewModel,
-                        errorMessage = FAILED_TO_LOAD_INVOICE_DETAILS
+                        errorMessage = FAILED_TO_LOAD_INVOICE_DETAILS,
+                        shopName = shopName,
+                        date = date
                     )
                 }
             }
@@ -64,10 +67,12 @@ class InvoiceDetailsActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun InvoiceDetailsScreen(
+internal fun InvoiceDetailsScreen(
     invoiceId: Long,
     viewModel: InvoiceViewModel,
     errorMessage: String,
+    shopName: String?,
+    date: String?,
 ) {
     val scaffoldState = rememberScaffoldState()
 
@@ -96,10 +101,8 @@ private fun InvoiceDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    Text(
-                        text = stringResource(id = R.string.invoice_details_title),
-                        style = MaterialTheme.typography.h5
-                    )
+                    val total = items.takeIf { it.isNotEmpty() }?.sumOf { it.totalPrice }
+                    InvoiceHeader(shopName = shopName, date = date, total = total)
                 }
 
                 if (!isLoading && items.isEmpty()) {
@@ -121,39 +124,47 @@ private fun InvoiceDetailsScreen(
 }
 
 @Composable
-private fun InvoiceDetailsRow(detail: InvoiceDetails) {
+private fun InvoiceHeader(shopName: String?, date: String?, total: BigDecimal?) {
+    if (shopName.isNullOrBlank() && date == null && total == null) return
     Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            if (!shopName.isNullOrBlank()) {
+                Text(text = shopName, style = MaterialTheme.typography.h6)
+            }
+            if (date != null) {
+                Text(text = formatDay(date), style = MaterialTheme.typography.caption)
+            }
+            if (total != null) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(text = "Razem", modifier = Modifier.weight(1f), style = MaterialTheme.typography.subtitle1)
+                    Text(text = formatMoney(total), style = MaterialTheme.typography.h6)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InvoiceDetailsRow(detail: InvoiceDetails) {
+    Card(modifier = Modifier.fillMaxWidth(), elevation = 3.dp) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = detail.productName,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.subtitle1
+                    style = MaterialTheme.typography.body1
                 )
-                Text(
-                    text = "Suma: ${formatMoney(detail.totalPrice)}",
-                    style = MaterialTheme.typography.subtitle1
-                )
+                Text(text = formatMoney(detail.totalPrice), style = MaterialTheme.typography.body1)
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Ilość:\n${formatQuantity(detail.quantity)}",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.body2
-                )
-                Text(
-                    text = "Cena:\n${formatMoney(detail.price)}",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.body2
-                )
-                Text(
-                    text = "Rabat:\n${formatMoney(detail.discount)}",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.body2
-                )
+            Text(
+                text = "${formatQuantity(detail.quantity)} × ${formatMoney(detail.price)}",
+                style = MaterialTheme.typography.caption
+            )
+            if (detail.discount.signum() != 0) {
+                Text(text = "Rabat: ${formatMoney(detail.discount)}", style = MaterialTheme.typography.caption)
             }
         }
     }

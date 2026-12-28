@@ -50,6 +50,7 @@ class AccountIncomeDetails : AppCompatActivity() {
         val incomeSum = extra?.getString("income", "0.0") ?: "0.0"
         val name = extra?.getString("name", "") ?: ""
         val accountId = extra?.getInt("accountId") ?: -1
+        supportActionBar?.subtitle = name
 
         setContent {
             InternetApiTheme {
@@ -116,15 +117,6 @@ internal fun AccountIncomeDetailsScreen(
                 contentPadding = PaddingValues(AccountIncomeDetailsDefaults.ScreenPadding.dp),
                 verticalArrangement = Arrangement.spacedBy(AccountIncomeDetailsDefaults.ItemSpacing.dp)
             ) {
-                item {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.h5,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
                 item {
                     Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
                         // The label is above the sum, so it does not wrap with a large system font.

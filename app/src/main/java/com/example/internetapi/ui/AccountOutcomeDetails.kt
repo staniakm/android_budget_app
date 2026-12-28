@@ -72,6 +72,7 @@ class AccountOutcomeDetails : AppCompatActivity() {
         val name = extras?.getString("name", "") ?: ""
         val outcome = extras?.getString("outcome", "0.0") ?: "0.0"
         val accountId = extras?.getInt("accountId") ?: -1
+        supportActionBar?.subtitle = name
 
         setContent {
             InternetApiTheme {
@@ -85,9 +86,11 @@ class AccountOutcomeDetails : AppCompatActivity() {
                         invoiceRemoved = invoiceRemoved,
                         failedToRemoveInvoice = failedToRemoveInvoice,
                         failedToLoadAccountInvoices = failedToLoadAccountInvoices,
-                        onOpenInvoiceDetails = { invoiceId ->
+                        onOpenInvoiceDetails = { invoiceId, shopName, date ->
                             Intent(this, InvoiceDetailsActivity::class.java).apply {
                                 putExtra("invoiceId", invoiceId)
+                                putExtra("shopName", shopName)
+                                putExtra("date", date)
                             }.also { startActivity(it) }
                         }
                     )
@@ -107,7 +110,7 @@ internal fun AccountOutcomeDetailsScreen(
     invoiceRemoved: String,
     failedToRemoveInvoice: String,
     failedToLoadAccountInvoices: String,
-    onOpenInvoiceDetails: (Long) -> Unit,
+    onOpenInvoiceDetails: (Long, String?, String) -> Unit,
 ) {
     val scaffoldState = rememberScaffoldState()
     val scope = rememberCoroutineScope()
@@ -211,15 +214,6 @@ internal fun AccountOutcomeDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.h5,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                item {
                     Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
                         // The label is above the sum, so it does not wrap with a large system font.
                         Column(
@@ -246,7 +240,7 @@ internal fun AccountOutcomeDetailsScreen(
                     items(ofDay, key = { it.listId }) { invoice ->
                         AccountInvoiceRow(
                             invoice = invoice,
-                            onClick = { onOpenInvoiceDetails(invoice.listId) },
+                            onClick = { onOpenInvoiceDetails(invoice.listId, invoice.name, invoice.date) },
                             onChangeAccount = { accountToChange = invoice },
                             onDelete = { pendingDelete = invoice }
                         )

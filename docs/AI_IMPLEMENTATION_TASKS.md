@@ -722,3 +722,7 @@ Status: TESTING. Date field with a calendar dialog, empty amount fields with zl,
 ## TASK-40
 
 Status: TESTING. Income and expense lists grouped by day with one-line rows; expense actions in a menu; affected screen tests (64) pass.
+
+## TASK-41
+
+Status: TESTING. Receipt header with shop, date and total; account name on the app bar; smaller month switcher; affected screen tests (96) pass, screens checked on the local API.

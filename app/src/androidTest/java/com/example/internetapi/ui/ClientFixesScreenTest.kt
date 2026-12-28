@@ -1,12 +1,9 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.config.formatQuantity
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.longClick
-import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
-import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
-import androidx.test.espresso.Espresso.onView
 import androidx.compose.ui.semantics.SemanticsProperties
-import android.widget.DatePicker
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.assertHasClickAction
 import java.util.concurrent.ConcurrentHashMap
@@ -484,7 +481,7 @@ class ClientFixesAccountDetailsScreenTest {
                         onOpenIncomeDetails = { openedIncome += it },
                         onOpenOutcomeDetails = { openedOutcome += it },
                         onOpenOutcomeRegister = { openedRegister += Unit },
-                        onOpenInvoiceDetails = {},
+                        onOpenInvoiceDetails = { _, _, _ -> },
                         logTag = "ClientFixesScreenTest",
                         onTransferMoney = { _, _ -> null },
                         onAddIncome = { value, date, description ->
@@ -606,9 +603,10 @@ class ClientFixesTransferDialogTest {
         tapTarget()
 
         composeRule.waitForText("Cash")
-        // The two left are the heading of the screen and the name of the source account in the dialog.
+        // The one left is the name of the source account at the top of the dialog.
         composeRule.onNode(hasText("Main") and hasAnyAncestor(isPopup())).assertDoesNotExist()
-        assertEquals(2, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
+        composeRule.onNode(hasText("Main") and hasAnyAncestor(isDialog())).assertExists()
+        assertEquals(1, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -676,7 +674,7 @@ class ClientFixesTransferDialogTest {
                         onOpenIncomeDetails = {},
                         onOpenOutcomeDetails = {},
                         onOpenOutcomeRegister = {},
-                        onOpenInvoiceDetails = {},
+                        onOpenInvoiceDetails = { _, _, _ -> },
                         logTag = "ClientFixesScreenTest",
                         // The same guard as in the activity.
                         onTransferMoney = { value, target ->
@@ -783,7 +781,7 @@ class ClientFixesIncomeDialogTest {
                     onOpenIncomeDetails = {},
                     onOpenOutcomeDetails = {},
                     onOpenOutcomeRegister = {},
-                    onOpenInvoiceDetails = {},
+                    onOpenInvoiceDetails = { _, _, _ -> },
                     logTag = "ClientFixesScreenTest",
                     onTransferMoney = { _, _ -> null },
                     onAddIncome = { value, date, description ->
@@ -919,7 +917,7 @@ class ClientFixesInvoiceAccountDialogTest {
                     invoiceRemoved = "Removed",
                     failedToRemoveInvoice = "Remove failed",
                     failedToLoadAccountInvoices = "Invoices failed",
-                    onOpenInvoiceDetails = {}
+                    onOpenInvoiceDetails = { _, _, _ -> }
                 )
             }
         }
@@ -968,7 +966,7 @@ class ClientFixesOperationsListTest {
     val composeRule = createComposeRule()
 
     private val accounts = ClientFixesAccounts()
-    private val openedInvoices = CopyOnWriteArrayList<Long>()
+    private val openedInvoices = CopyOnWriteArrayList<Triple<Long, String?, String>>()
     private val defaultLocale = Locale.getDefault()
 
     @Before
@@ -1069,7 +1067,22 @@ class ClientFixesOperationsListTest {
         composeRule.onNodeWithText("Biedronka").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf(31L), openedInvoices.toList())
+        assertEquals(listOf(Triple(31L, "Biedronka", "2026-12-28")), openedInvoices.toList())
+    }
+
+    @Test
+    fun tapOnOutcome_passesTheNameAndDateOfThatRow() {
+        accounts.operations = listOf(
+            outcome(31, "2026-12-28", "Biedronka"),
+            outcome(32, "2026-11-30", null, "2")
+        )
+        openScreen()
+        composeRule.waitForText("Biedronka")
+
+        composeRule.onNodeWithText("Wydatek").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(Triple(32L, null as String?, "2026-11-30")), openedInvoices.toList())
     }
 
     @Test
@@ -1132,7 +1145,7 @@ class ClientFixesOperationsListTest {
                     onOpenIncomeDetails = {},
                     onOpenOutcomeDetails = {},
                     onOpenOutcomeRegister = {},
-                    onOpenInvoiceDetails = { openedInvoices += it },
+                    onOpenInvoiceDetails = { id, shopName, date -> openedInvoices += Triple(id, shopName, date) },
                     logTag = "ClientFixesScreenTest",
                     onTransferMoney = { _, _ -> null },
                     onAddIncome = { _, _, _ -> null }
@@ -1261,15 +1274,16 @@ class ClientFixesAccountDetailsMonthTest {
     }
 
     @Test
-    fun switcherIsAtTheTopAboveTheAccountName() {
+    fun switcherIsAtTheTopWithoutAnAccountNameHeading() {
         openScreen()
 
         val name = composeRule.onNodeWithText(monthName(0)).assertIsDisplayed().fetchSemanticsNode()
         composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Następny").assertIsNotEnabled()
-        val heading = composeRule.onNodeWithText("Main").assertIsDisplayed().fetchSemanticsNode()
-        assertTrue(name.boundsInRoot.bottom <= heading.boundsInRoot.top)
-        composeRule.onNodeWithText("Main - ", substring = true).assertDoesNotExist()
+        val balance = composeRule.onNodeWithText("Saldo", useUnmergedTree = true).assertIsDisplayed()
+            .fetchSemanticsNode()
+        assertTrue(name.boundsInRoot.bottom <= balance.boundsInRoot.top)
+        composeRule.onNodeWithText("Main", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -1452,7 +1466,7 @@ class ClientFixesAccountDetailsMonthTest {
                         onOpenIncomeDetails = { openedIncome += it },
                         onOpenOutcomeDetails = { openedOutcome += it },
                         onOpenOutcomeRegister = {},
-                        onOpenInvoiceDetails = {},
+                        onOpenInvoiceDetails = { _, _, _ -> },
                         logTag = "ClientFixesScreenTest",
                         onTransferMoney = { _, _ -> null },
                         onAddIncome = { _, _, _ -> null }
@@ -1566,7 +1580,7 @@ class ClientFixesDialogFieldsTest {
         openIncomeDialog()
 
         composeRule.dateField().assertIsDisplayed().assert(hasText(polishDate(today)))
-        onView(isAssignableFrom(DatePicker::class.java)).check(doesNotExist())
+        composeRule.assertNoDatePicker()
     }
 
     @Test
@@ -1593,6 +1607,14 @@ class ClientFixesDialogFieldsTest {
         enterAmountAndConfirm()
         composeRule.waitUntil(TIMEOUT) { accounts.addedIncome.size == 1 }
         assertEquals(listOf(other), addedDates.toList())
+    }
+
+    @Test
+    fun incomeDialog_stillNamesTheAccount() {
+        openIncomeDialog()
+
+        composeRule.onNode(hasText("Main") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithText("Main").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -1678,7 +1700,7 @@ class ClientFixesDialogFieldsTest {
                     onOpenIncomeDetails = {},
                     onOpenOutcomeDetails = {},
                     onOpenOutcomeRegister = {},
-                    onOpenInvoiceDetails = {},
+                    onOpenInvoiceDetails = { _, _, _ -> },
                     logTag = "ClientFixesScreenTest",
                     onTransferMoney = { value, target ->
                         viewModel.transferMoney(TransferMoneyRequest(ACCOUNT_ID, value, target))
@@ -1738,10 +1760,11 @@ class ClientFixesIncomeListTest {
     }
 
     @Test
-    fun nameAndSumStayAtTheTop() {
+    fun sumStaysAtTheTopWithoutAnAccountNameHeading() {
         openScreen()
 
-        composeRule.assertFromTop("Main", context.getString(R.string.income), "sum of incomes", "28 grudnia 2026")
+        composeRule.assertFromTop(context.getString(R.string.income), "sum of incomes", "28 grudnia 2026")
+        composeRule.onNodeWithText("Main").assertDoesNotExist()
     }
 
     @Test
@@ -1792,7 +1815,7 @@ class ClientFixesOutcomeListTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val accounts = ClientFixesAccounts()
     private val invoices = ClientFixesInvoices()
-    private val opened = CopyOnWriteArrayList<Long>()
+    private val opened = CopyOnWriteArrayList<Triple<Long, String?, String>>()
     private val defaultLocale = Locale.getDefault()
 
     @Before
@@ -1809,10 +1832,11 @@ class ClientFixesOutcomeListTest {
     }
 
     @Test
-    fun nameAndSumStayAtTheTop() {
+    fun sumStaysAtTheTopWithoutAnAccountNameHeading() {
         openScreen(invoice(1, "2026-12-28", "Groceries"))
 
-        composeRule.assertFromTop("Main", context.getString(R.string.outcome), "sum of expenses", "28 grudnia 2026")
+        composeRule.assertFromTop(context.getString(R.string.outcome), "sum of expenses", "28 grudnia 2026")
+        composeRule.onNodeWithText("Main").assertDoesNotExist()
     }
 
     @Test
@@ -1848,7 +1872,7 @@ class ClientFixesOutcomeListTest {
         listOf(DELETE, context.getString(R.string.change_account)).forEach {
             composeRule.onNode(hasText(it) and hasAnyAncestor(isPopup())).assertIsDisplayed()
         }
-        assertEquals(emptyList<Long>(), opened.toList())
+        assertEquals(emptyList<Triple<Long, String?, String>>(), opened.toList())
     }
 
     @Test
@@ -1899,7 +1923,17 @@ class ClientFixesOutcomeListTest {
         composeRule.onNodeWithText("Groceries").performClick()
         composeRule.waitForIdle()
 
-        assertEquals(listOf(31L), opened.toList())
+        assertEquals(listOf(Triple(31L, "Groceries", "2026-12-28")), opened.toList())
+    }
+
+    @Test
+    fun tap_passesTheNameAndDateOfThatRow() {
+        openScreen(invoice(31, "2026-12-28", "Groceries"), invoice(32, "2026-11-30", "Fuel"))
+
+        composeRule.onNodeWithText("Fuel").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(Triple(32L, "Fuel", "2026-11-30")), opened.toList())
     }
 
     @Test
@@ -1909,7 +1943,7 @@ class ClientFixesOutcomeListTest {
         composeRule.onNodeWithText("Groceries").performTouchInput { longClick() }
 
         composeRule.waitForDialog(context.getString(R.string.dialog_title_change_account_invoice))
-        assertEquals(emptyList<Long>(), opened.toList())
+        assertEquals(emptyList<Triple<Long, String?, String>>(), opened.toList())
     }
 
     private fun chooseForSecondRow(action: String) {
@@ -1936,7 +1970,7 @@ class ClientFixesOutcomeListTest {
                     invoiceRemoved = "Removed",
                     failedToRemoveInvoice = "Remove failed",
                     failedToLoadAccountInvoices = "Invoices failed",
-                    onOpenInvoiceDetails = { opened += it }
+                    onOpenInvoiceDetails = { id, shopName, date -> opened += Triple(id, shopName, date) }
                 )
             }
         }
@@ -1946,6 +1980,138 @@ class ClientFixesOutcomeListTest {
 
     private companion object {
         const val DELETE = "Usuń"
+    }
+}
+
+/** The items of one receipt, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesReceiptDetailsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val invoices = ClientFixesInvoices()
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun useAnotherLocale() {
+        Locale.setDefault(Locale.US)
+        invoices.details = listOf(
+            item(1, "Bread", quantity = "2", price = "10.00", discount = "0.00", total = "20.00"),
+            item(2, "Cheese", quantity = "0.5", price = "40.00", discount = "1.50", total = "18.50")
+        )
+    }
+
+    @After
+    fun restoreLocale() {
+        Locale.setDefault(defaultLocale)
+    }
+
+    @Test
+    fun header_showsShopDateAndTotalAboveTheItems() {
+        openScreen()
+
+        composeRule.assertFromTop("Corner shop", "28 grudnia 2026", money("38.50"), "Bread", "Cheese")
+        composeRule.assertRow("Razem", money("38.50"))
+        composeRule.onNodeWithText("2026-12-28", substring = true).assertDoesNotExist()
+        assertEquals(listOf(31L), invoices.detailsAsked.toList())
+    }
+
+    @Test
+    fun content_hasNoTitle() {
+        openScreen()
+
+        composeRule.onNodeWithText("Szczegóły paragonu").assertDoesNotExist()
+    }
+
+    @Test
+    fun items_showNameTotalAndQuantityTimesPrice() {
+        openScreen()
+
+        composeRule.assertRow("Bread", money("20.00"))
+        composeRule.assertRow("Cheese", money("18.50"))
+        composeRule.assertFromTop(
+            "Bread",
+            "${formatQuantity(BigDecimal("2"))} × ${money("10.00")}",
+            "Cheese",
+            "${formatQuantity(BigDecimal("0.5"))} × ${money("40.00")}"
+        )
+        composeRule.onNodeWithText("Suma:", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun discount_isShownOnlyWhenThereIsOne() {
+        openScreen()
+
+        composeRule.onNodeWithText("Rabat: ${money("1.50")}", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithText("Rabat", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNodes().size
+        )
+    }
+
+    @Test
+    fun withoutShopAndDate_theTotalIsStillShown() {
+        openScreen(shopName = null, date = null)
+
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(money("38.50"), useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun total_appearsOnlyOnceTheItemsAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { invoices.detailsGate = it }
+        openScreen(waitFor = null)
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(money("0"), useUnmergedTree = true).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(money("38.50"))
+    }
+
+    @Test
+    fun emptyReceipt_hasNoTotal() {
+        invoices.details = emptyList()
+        openScreen(waitFor = "Brak pozycji")
+
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(money("0"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun failedLoad_hasNoTotal() {
+        invoices.detailsFailure = true
+        openScreen(waitFor = "Details failed")
+
+        composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText(money("0"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun item(id: Int, name: String, quantity: String, price: String, discount: String, total: String) =
+        InvoiceDetails(id, name, BigDecimal(quantity), BigDecimal(price), BigDecimal(discount), BigDecimal(total))
+
+    private fun openScreen(
+        shopName: String? = "Corner shop",
+        date: String? = "2026-12-28",
+        waitFor: String? = "Bread"
+    ) {
+        val viewModel = InvoiceViewModel(InvoiceRepository(invoices))
+        composeRule.setContent {
+            MaterialTheme {
+                InvoiceDetailsScreen(
+                    invoiceId = 31,
+                    viewModel = viewModel,
+                    errorMessage = "Details failed",
+                    shopName = shopName,
+                    date = date
+                )
+            }
+        }
+        composeRule.waitUntil(TIMEOUT) { invoices.detailsAsked.isNotEmpty() }
+        waitFor?.let { composeRule.waitForText(it) }
+        composeRule.waitForIdle()
     }
 }
 
@@ -2294,8 +2460,18 @@ private class ClientFixesInvoices : InvoiceApiHelper {
         return Response.success(AccountInvoice(31, "Groceries", "2026-01-15", BigDecimal("12.00"), "Savings"))
     }
 
-    override suspend fun getInvoiceDetails(invoiceId: Long): Response<List<InvoiceDetails>> =
-        error("Not used by these tests")
+    @Volatile var details = emptyList<InvoiceDetails>()
+    @Volatile var detailsFailure = false
+
+    /** Holds the loads of details until completed. */
+    @Volatile var detailsGate: CompletableDeferred<Unit>? = null
+    val detailsAsked = CopyOnWriteArrayList<Long>()
+
+    override suspend fun getInvoiceDetails(invoiceId: Long): Response<List<InvoiceDetails>> {
+        detailsAsked += invoiceId
+        detailsGate?.await()
+        return if (detailsFailure) serverError() else Response.success(details)
+    }
 
     override suspend fun createNewInvoice(newInvoiceRequest: NewInvoiceRequest): Response<CreateInvoiceResponse> =
         error("Not used by these tests")

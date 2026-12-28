@@ -6,6 +6,7 @@ import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inspector.WindowInspector
 import android.widget.DatePicker
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,16 +24,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.UiController
-import androidx.test.espresso.ViewAction
-import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
-import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.internetapi.R
 import com.example.internetapi.models.Account
-import org.hamcrest.Matcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,7 +110,7 @@ class ReceiptDateFieldTest {
     fun dateField_showsTodayInPolishWithoutACalendar() {
         launch().use {
             composeRule.dateField().assertIsDisplayed().assert(hasText(polishDate(today)))
-            onView(isAssignableFrom(DatePicker::class.java)).check(doesNotExist())
+            composeRule.assertNoDatePicker()
         }
     }
 
@@ -149,21 +146,38 @@ internal fun dateFieldMatcher() = hasText("Data") and hasAnyAncestor(isDialog())
 internal fun androidx.compose.ui.test.junit4.ComposeTestRule.dateField() = onNode(dateFieldMatcher())
 
 /**
+ * The date picker of any window. Espresso is not used: it needs the window to have focus, which a
+ * loaded emulator does not always give to a new dialog in time.
+ */
+private fun findDatePicker(): DatePicker? {
+    fun find(view: View): DatePicker? = when (view) {
+        is DatePicker -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it)) }
+        else -> null
+    }
+    var picker: DatePicker? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        picker = WindowInspector.getGlobalWindowViews().filter { it.isAttachedToWindow }
+            .firstNotNullOfOrNull { find(it) }
+    }
+    return picker
+}
+
+internal fun androidx.compose.ui.test.junit4.ComposeTestRule.assertNoDatePicker() {
+    waitForIdle()
+    assertNull(findDatePicker())
+}
+
+/**
  * Taps the date field near its end, sets [date] in the dialog which opens and presses its
  * [button]. The date dialog is the newest one, so its button is the last one with that text.
  */
 internal fun androidx.compose.ui.test.junit4.ComposeTestRule.pickDate(date: LocalDate, button: String) {
     dateField().performTouchInput { click(Offset(width * 0.9f, centerY)) }
+    var picker: DatePicker? = null
+    waitUntil(10_000L) { findDatePicker().also { picker = it } != null }
+    runOnUiThread { picker!!.updateDate(date.year, date.monthValue - 1, date.dayOfMonth) }
     waitForIdle()
-    onView(isAssignableFrom(DatePicker::class.java)).perform(object : ViewAction {
-        override fun getConstraints(): Matcher<View> = isAssignableFrom(DatePicker::class.java)
-        override fun getDescription(): String = "pick $date"
-        override fun perform(uiController: UiController, view: View) {
-            (view as DatePicker).updateDate(date.year, date.monthValue - 1, date.dayOfMonth)
-            uiController.loopMainThreadUntilIdle()
-        }
-    })
     onAllNodes(hasText(button) and hasAnyAncestor(isDialog())).onLast().performClick()
-    waitForIdle()
-    onView(isAssignableFrom(DatePicker::class.java)).check(doesNotExist())
+    waitUntil(10_000L) { findDatePicker() == null }
 }
