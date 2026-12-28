@@ -36,7 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.R
-import com.example.internetapi.config.MoneyFormatter
+import com.example.internetapi.config.formatMoney
 import com.example.internetapi.models.Account
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -50,7 +50,7 @@ internal object InvestmentDefaults {
     val FabSpace = 88.dp
 }
 
-internal fun BigDecimal.asMoney(): String = MoneyFormatter.df.format(this)
+internal fun BigDecimal.asMoney(): String = formatMoney(this)
 
 @Composable
 internal fun accountName(accounts: List<Account>, accountId: Int): String =

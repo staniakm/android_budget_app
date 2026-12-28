@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.app.DatePickerDialog
 import android.os.Bundle
 import android.util.Log
@@ -62,10 +63,10 @@ import java.math.BigDecimal
 
 @AndroidEntryPoint
 class MediaDetailsActivity : AppCompatActivity() {
-    private val FAILED_TO_REMOVE_MEDIA_USAGE = "Failed to remove media usage"
-    private val FAILED_TO_ADD_MEDIA_USAGE = "Failed to add media usage entry"
-    private val FAILED_TO_LOAD_MEDIA_USAGE_DATA = "Failed to load media usage data"
-    private val MEDIA_USAGE_REMOVED = "Media usage item removed"
+    private val FAILED_TO_REMOVE_MEDIA_USAGE = "Nie udało się usunąć odczytu"
+    private val FAILED_TO_ADD_MEDIA_USAGE = "Nie udało się dodać odczytu"
+    private val FAILED_TO_LOAD_MEDIA_USAGE_DATA = "Nie udało się wczytać odczytów"
+    private val MEDIA_USAGE_REMOVED = "Odczyt usunięty"
 
     private val viewModel: MediaViewModel by viewModels()
 
@@ -77,7 +78,7 @@ class MediaDetailsActivity : AppCompatActivity() {
         val name = extra?.getString("name")
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 androidx.compose.material.Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -138,7 +139,7 @@ private fun MediaDetailsScreen(
     }
 
     LaunchedEffect(usageResource?.status, mediaTypeId) {
-        if (mediaTypeId <= 0) showMessage("Missing mediaId")
+        if (mediaTypeId <= 0) showMessage("Brak identyfikatora mediów")
         if (usageResource?.status == Status.ERROR) showMessage(failedToLoadMessage)
     }
 
@@ -160,7 +161,7 @@ private fun MediaDetailsScreen(
         when (addResource?.status) {
             Status.SUCCESS -> {
                 addResource.data?.let { items = it }
-                showMessage("Added")
+                showMessage("Dodano")
                 addRequest = null
             }
             Status.ERROR -> {
@@ -224,7 +225,7 @@ private fun MediaDetailsScreen(
             ) {
                 item {
                     Text(
-                        text = title ?: "Media details",
+                        text = title ?: "Szczegóły mediów",
                         style = MaterialTheme.typography.h5,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -256,7 +257,7 @@ private fun MediaDetailsScreen(
                                     .padding(16.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
-                                Text(text = "Remove", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
+                                Text(text = "Usuń", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
                             }
                         },
                         dismissContent = {
@@ -278,7 +279,7 @@ private fun MediaDetailsScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text(text = "Add meter value") },
+            title = { Text(text = "Dodaj odczyt licznika") },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -304,7 +305,7 @@ private fun MediaDetailsScreen(
                                 selectedDay
                             ).show()
                         }) {
-                            Text(text = "Change date")
+                            Text(text = "Zmień datę")
                         }
                     }
 
@@ -313,7 +314,7 @@ private fun MediaDetailsScreen(
                         onValueChange = { valueText = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(text = "Value") },
+                        label = { Text(text = "Odczyt") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
                 }
@@ -325,7 +326,7 @@ private fun MediaDetailsScreen(
                         val value = raw.replace(',', '.').toBigDecimalOrNull()
                         if (value == null) {
                             Log.w("MediaDetails", "Meter value is not parsable to BigDecimal")
-                            showMessage("Provided value: $raw - is not parsable to number")
+                            showMessage("Wartość $raw nie jest liczbą")
                             return@TextButton
                         }
                         addRequest = MediaRegisterRequest(mediaTypeId, value, selectedYear, selectedMonth)

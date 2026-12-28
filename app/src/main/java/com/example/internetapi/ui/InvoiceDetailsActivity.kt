@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatQuantity
+import com.example.internetapi.config.formatMoney
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -35,11 +38,10 @@ import com.example.internetapi.models.InvoiceDetails
 import com.example.internetapi.models.Status
 import com.example.internetapi.ui.viewModel.InvoiceViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import com.example.internetapi.config.MoneyFormatter
 
 @AndroidEntryPoint
 class InvoiceDetailsActivity : AppCompatActivity() {
-    private val FAILED_TO_LOAD_INVOICE_DETAILS: String = "Failed to load invoice details"
+    private val FAILED_TO_LOAD_INVOICE_DETAILS: String = "Nie udało się wczytać paragonu"
     private val invoiceViewModel: InvoiceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +50,7 @@ class InvoiceDetailsActivity : AppCompatActivity() {
         val invoiceId = intent.extras?.getLong("invoiceId") ?: return
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
                     InvoiceDetailsScreen(
                         invoiceId = invoiceId,
@@ -129,7 +131,7 @@ private fun InvoiceDetailsRow(detail: InvoiceDetails) {
                     style = MaterialTheme.typography.subtitle1
                 )
                 Text(
-                    text = "Suma: ${MoneyFormatter.df.format(detail.totalPrice)}",
+                    text = "Suma: ${formatMoney(detail.totalPrice)}",
                     style = MaterialTheme.typography.subtitle1
                 )
             }
@@ -138,17 +140,17 @@ private fun InvoiceDetailsRow(detail: InvoiceDetails) {
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Ilość:\n${MoneyFormatter.df.format(detail.quantity)}",
+                    text = "Ilość:\n${formatQuantity(detail.quantity)}",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.body2
                 )
                 Text(
-                    text = "Cena:\n${MoneyFormatter.df.format(detail.price)}",
+                    text = "Cena:\n${formatMoney(detail.price)}",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.body2
                 )
                 Text(
-                    text = "Rabat:\n${MoneyFormatter.df.format(detail.discount)}",
+                    text = "Rabat:\n${formatMoney(detail.discount)}",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.body2
                 )

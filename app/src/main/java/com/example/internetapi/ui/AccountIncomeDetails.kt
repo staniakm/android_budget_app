@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
@@ -31,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.R
-import com.example.internetapi.config.MoneyFormatter.df
 import com.example.internetapi.models.AccountIncome
 import com.example.internetapi.models.Status
 import com.example.internetapi.ui.viewModel.AccountViewModel
@@ -53,7 +54,7 @@ class AccountIncomeDetails : AppCompatActivity() {
         val accountId = extra?.getInt("accountId") ?: -1
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -187,7 +188,7 @@ private fun AccountIncomeCard(income: AccountIncome) {
                     style = MaterialTheme.typography.body1
                 )
                 Text(
-                    text = df.format(income.income),
+                    text = formatMoney(income.income),
                     modifier = Modifier.weight(0.4f),
                     style = MaterialTheme.typography.body1,
                     fontWeight = FontWeight.Medium

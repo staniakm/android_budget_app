@@ -16,11 +16,11 @@
         <activity
             android:name=".ui.AccountOutcomeRegisterActivity"
             android:exported="false"
-            android:label="Register outcome" />
+            android:label="Nowy wydatek" />
         <activity
             android:name=".ui.MediaDetailsActivity"
             android:exported="false"
-            android:label="Media details" />
+            android:label="Szczegóły mediów" />
         <activity
             android:name=".ui.MediaActivity"
             android:exported="false"
@@ -32,7 +32,7 @@
         <activity
             android:name=".ui.CategoryDetailsActivity"
             android:exported="false"
-            android:label="Category details" />
+            android:label="Szczegóły kategorii" />
         <activity
             android:name=".ui.ChartActivity"
             android:exported="false"
@@ -40,28 +40,28 @@
         <activity
             android:name=".ui.AccountIncomeDetails"
             android:exported="false"
-            android:label="Income details" />
+            android:label="Przychody" />
         <activity
             android:name=".ui.AccountOutcomeDetails"
             android:exported="false"
-            android:label="Outcome details" />
+            android:label="Wydatki" />
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
-            android:label="Settings"
+            android:label="Ustawienia"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.UpdateBudgetActivity"
             android:exported="false"
-            android:label="Update budget" />
+            android:label="Edycja budżetu" />
         <activity
             android:name=".ui.AccountUpdateActivity"
             android:exported="false"
-            android:label="Update account" />
+            android:label="Edycja konta" />
         <activity
             android:name=".ui.BudgetActivity"
             android:exported="false"
-            android:label="Budgets" />
+            android:label="Budżet" />
         <!-- Rotation must not lose the result of a money operation in progress. -->
         <activity
             android:name=".ui.DepositActivity"
@@ -78,15 +78,15 @@
         <activity
             android:name=".ui.AccountActivity"
             android:exported="false"
-            android:label="Accounts" />
+            android:label="Konta" />
         <activity
             android:name=".ui.InvoiceDetailsActivity"
             android:exported="false"
-            android:label="Invoice details" />
+            android:label="Szczegóły paragonu" />
         <activity
             android:name=".ui.AccountDetailsActivity"
             android:exported="false"
-            android:label="Account Details" />
+            android:label="Szczegóły konta" />
         <activity android:name=".ui.MainActivity"
             android:exported="true">
             <intent-filter>

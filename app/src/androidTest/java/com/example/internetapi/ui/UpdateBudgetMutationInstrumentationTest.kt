@@ -46,8 +46,8 @@ class UpdateBudgetMutationInstrumentationTest {
             composeRule.waitForIdle()
             composeRule.onNodeWithText(editLabel).performClick()
 
-            composeRule.onNodeWithText("Update planned value for budget").assertIsDisplayed()
-            composeRule.onNodeWithText("Planned").assertIsDisplayed()
+            composeRule.onNodeWithText("Zmień planowaną kwotę").assertIsDisplayed()
+            composeRule.onNodeWithText("Plan").assertIsDisplayed()
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -35,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.example.internetapi.config.MoneyFormatter.df
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Category
 import com.example.internetapi.models.Status
@@ -58,7 +59,7 @@ class CategoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -98,10 +99,10 @@ private fun CategoryScreen(
 
     LaunchedEffect(categoriesResource?.status) {
         when (categoriesResource?.status) {
-            Status.ERROR -> showMessage("Failed to load categories data")
+            Status.ERROR -> showMessage("Nie udało się wczytać kategorii")
             Status.SUCCESS -> {
                 if (categoriesResource.data?.isEmpty() == true) {
-                    showMessage("No data available. Please add new data")
+                    showMessage("Brak danych. Dodaj nowe.")
                 }
             }
             else -> Unit
@@ -181,11 +182,11 @@ private fun CategoryCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Ostatni miesiąc:\n${df.format(category.monthSummary)}",
+                    text = "Ostatni miesiąc:\n${formatMoney(category.monthSummary)}",
                     style = MaterialTheme.typography.body1
                 )
                 Text(
-                    text = "Rok:\n${df.format(category.yearSummary)}",
+                    text = "Rok:\n${formatMoney(category.yearSummary)}",
                     style = MaterialTheme.typography.body1
                 )
             }

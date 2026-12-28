@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -48,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.example.internetapi.R
 import com.example.internetapi.config.AccountHolder
-import com.example.internetapi.config.MoneyFormatter
 import com.example.internetapi.models.AccountInvoice
 import com.example.internetapi.models.Status
 import com.example.internetapi.models.UpdateInvoiceAccountRequest
@@ -75,7 +76,7 @@ class AccountOutcomeDetails : AppCompatActivity() {
         val accountId = extras?.getInt("accountId") ?: -1
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
                     AccountOutcomeDetailsScreen(
                         accountId = accountId,
@@ -403,7 +404,7 @@ private fun AccountInvoiceCard(
                     modifier = Modifier.weight(0.55f)
                 )
                 Text(
-                    text = MoneyFormatter.df.format(invoice.price),
+                    text = formatMoney(invoice.price),
                     style = MaterialTheme.typography.body1,
                     modifier = Modifier.weight(0.45f)
                 )

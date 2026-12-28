@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -55,7 +57,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.internetapi.R
 import com.example.internetapi.config.AccountHolder
 import com.example.internetapi.config.DateFormatter.yyyymm
-import com.example.internetapi.config.MoneyFormatter
 import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.AccountIncomeRequest
@@ -91,7 +92,7 @@ class AccountDetailsActivity : AppCompatActivity() {
         val accountId = extras?.getInt("accountId") ?: -1
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
                     AccountDetailsScreen(
                         viewModel = accountViewModel,
@@ -234,8 +235,8 @@ internal fun AccountDetailsScreen(
             transferTargets = list.filter { it.id != accountId }.map { it.toSimpleAccount() }
         }
         accountsResource?.data?.firstOrNull { it.id == accountId }?.let {
-            shownIncome = MoneyFormatter.df.format(it.income)
-            shownOutcome = MoneyFormatter.df.format(it.expense)
+            shownIncome = formatMoney(it.income)
+            shownOutcome = formatMoney(it.expense)
         }
     }
 
@@ -644,7 +645,7 @@ private fun AccountOperationCard(
                 style = MaterialTheme.typography.body1
             )
             Text(
-                text = MoneyFormatter.df.format(operation.value),
+                text = formatMoney(operation.value),
                 modifier = Modifier.weight(0.4f),
                 style = MaterialTheme.typography.body1
             )

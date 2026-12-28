@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.graphics.toArgb
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -70,10 +72,10 @@ class ChartActivity : AppCompatActivity(), SeekBar.OnSeekBarChangeListener,
             WindowManager.LayoutParams.FLAG_FULLSCREEN
         );
 
-        setTitle("PieChartActivity")
+        setTitle("Wykres")
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -143,7 +145,7 @@ private fun ChartScreen(
     val budgetsResource = observeResource(budgetsLiveData)
 
     LaunchedEffect(budgetsResource?.status) {
-        if (budgetsResource?.status == Status.ERROR) showMessage("failed fetched data")
+        if (budgetsResource?.status == Status.ERROR) showMessage("Nie udało się wczytać danych")
     }
 
     val labels = remember(MonthSelector.month) { monthSwitcherLabels(monthOffset = MonthSelector.month) }
@@ -190,6 +192,7 @@ private fun ChartScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
+                val backgroundColor = MaterialTheme.colors.background.toArgb()
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { context ->
@@ -200,8 +203,8 @@ private fun ChartScreen(
                             dragDecelerationFrictionCoef = 0.95f
 
                             isDrawHoleEnabled = true
-                            setHoleColor(Color.WHITE)
-                            setTransparentCircleColor(Color.WHITE)
+                            setHoleColor(backgroundColor)
+                            setTransparentCircleColor(backgroundColor)
                             setTransparentCircleAlpha(110)
                             holeRadius = 30f
                             transparentCircleRadius = 33f
@@ -215,7 +218,7 @@ private fun ChartScreen(
                                     val pe = e as? PieEntry ?: return
                                     val label = pe.label
                                     val value = pe.y
-                                    infoText = "$label  -  $value zl"
+                                    infoText = "$label  -  $value%"
                                     onValueSelected(label, value)
                                 }
 

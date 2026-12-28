@@ -2,6 +2,7 @@ package com.example.internetapi.functions
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.widget.DatePicker
 import java.time.LocalDate
@@ -18,6 +19,8 @@ fun createDialogDatePicker(context: Context, compact: Boolean = false): DatePick
     val themeResId = resolveDatePickerThemeResId(context.resources.configuration.uiMode)
     val themedContext = if (themeResId == null) context else ContextThemeWrapper(context, themeResId)
     return DatePicker(themedContext).apply {
+        // The light picker is transparent, so it needs its own background in a dark dialog.
+        if (themeResId != null) setBackgroundColor(Color.WHITE)
         if (compact) {
             calendarViewShown = false
             spinnersShown = true

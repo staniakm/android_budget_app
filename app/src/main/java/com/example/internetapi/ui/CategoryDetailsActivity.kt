@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
@@ -48,7 +50,7 @@ import com.example.internetapi.models.Category
 
 @AndroidEntryPoint
 class CategoryDetailsActivity : AppCompatActivity() {
-    private val FAILED_TO_LOAD_CATEGORY_DETAILS = "Failed to load category details data"
+    private val FAILED_TO_LOAD_CATEGORY_DETAILS = "Nie udało się wczytać szczegółów kategorii"
     private val TAG = "CategoryDetailsActivity"
 
     private val viewModel: CategoryViewModel by viewModels()
@@ -60,7 +62,7 @@ class CategoryDetailsActivity : AppCompatActivity() {
         val categoryName = intent.extras?.getString("name")
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -109,14 +111,14 @@ private fun CategoryDetailsScreen(
 
     LaunchedEffect(detailsResource?.status) {
         when (detailsResource?.status) {
-            Status.ERROR -> showMessage("Failed to load category details data")
+            Status.ERROR -> showMessage("Nie udało się wczytać szczegółów kategorii")
             else -> Unit
         }
     }
 
     LaunchedEffect(categoriesResource?.status) {
         when (categoriesResource?.status) {
-            Status.ERROR -> showMessage("Failed to load categories")
+            Status.ERROR -> showMessage("Nie udało się wczytać kategorii")
             else -> Unit
         }
     }
@@ -136,7 +138,7 @@ private fun CategoryDetailsScreen(
             ) {
                 item {
                     Text(
-                        text = title ?: "Category details",
+                        text = title ?: "Szczegóły kategorii",
                         style = MaterialTheme.typography.h5
                     )
                 }
@@ -149,7 +151,7 @@ private fun CategoryDetailsScreen(
                             categoriesKey += 1
                         },
                         onShowMonthExpenses = {
-                            showMessage("Not implemented")
+                            showMessage("Jeszcze niedostępne")
                         }
                     )
                 }
@@ -177,7 +179,7 @@ private fun CategoryDetailsScreen(
 
         AlertDialog(
             onDismissRequest = { changeCategoryFor = null },
-            title = { Text(text = "Change category") },
+            title = { Text(text = "Zmień kategorię") },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -192,14 +194,14 @@ private fun CategoryDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             CircularProgressIndicator(modifier = Modifier.padding(2.dp))
-                            Text(text = "Loading categories...")
+                            Text(text = "Wczytywanie kategorii...")
                         }
                     } else if (categories.isEmpty()) {
-                        Text(text = "No categories")
+                        Text(text = "Brak kategorii")
                     } else {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = selected?.name ?: "Select category",
+                                text = selected?.name ?: "Wybierz kategorię",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { expanded = true }
@@ -240,7 +242,7 @@ private fun CategoryDetailsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { changeCategoryFor = null }) {
-                    Text(text = "Cancel")
+                    Text(text = "Anuluj")
                 }
             }
         )
@@ -280,7 +282,7 @@ private fun CategoryDetailCard(
             }
 
             Text(
-                text = detail.price.toString(),
+                text = formatMoney(detail.price),
                 style = MaterialTheme.typography.body1
             )
         }
@@ -311,13 +313,13 @@ private fun CategoryDetailOverflowMenu(
                 expanded = false
                 onChangeCategory()
             }) {
-                Text(text = "Change category")
+                Text(text = "Zmień kategorię")
             }
             DropdownMenuItem(onClick = {
                 expanded = false
                 onShowMonthExpenses()
             }) {
-                Text(text = "Show month expenses")
+                Text(text = "Pokaż wydatki miesiąca")
             }
         }
     }

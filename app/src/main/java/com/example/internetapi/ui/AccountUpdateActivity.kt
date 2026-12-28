@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
@@ -60,7 +61,7 @@ class AccountUpdateActivity : AppCompatActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background

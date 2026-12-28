@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -33,7 +34,7 @@ class SettingsActivity : AppCompatActivity() {
         val preferences = getSharedPreferences("accountSharedPreferences", MODE_PRIVATE)
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background

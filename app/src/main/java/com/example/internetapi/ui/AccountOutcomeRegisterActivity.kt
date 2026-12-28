@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatQuantity
+import com.example.internetapi.config.formatMoney
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.util.Log
@@ -58,8 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.PopupProperties
 import com.example.internetapi.R
-import com.example.internetapi.config.AmountFormatter
-import com.example.internetapi.config.MoneyFormatter
 import com.example.internetapi.functions.createDialogDatePicker
 import com.example.internetapi.models.CreateInvoiceResponse
 import com.example.internetapi.models.Invoice
@@ -78,8 +79,8 @@ import java.time.format.DateTimeFormatter
 @AndroidEntryPoint
 class AccountOutcomeRegisterActivity : AppCompatActivity() {
 
-    private val failedToLoadShops: String = "Failed to load shops"
-    private val failedToCreateShop: String = "Failed to create shop"
+    private val failedToLoadShops: String = "Nie udało się wczytać sklepów"
+    private val failedToCreateShop: String = "Nie udało się dodać sklepu"
     private val viewModel: AccountOutcomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +92,7 @@ class AccountOutcomeRegisterActivity : AppCompatActivity() {
         val accountName = extras?.getString("accountName")
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
                     AccountOutcomeRegisterScreen(
                         viewModel = viewModel,
@@ -243,7 +244,7 @@ private fun AccountOutcomeRegisterScreen(
                         onUpdateShopItems = { shopItems = it },
                         onUpdateShowAddItemDialog = { showAddItemDialog = it }
                     )
-                    showMessage("New invoice created for total sum: ${data.sum}")
+                    showMessage("Dodano paragon na kwotę ${formatMoney(data.sum)}")
                 }
             }
             Status.ERROR -> showMessage(failedToLoadShops)
@@ -310,7 +311,7 @@ private fun AccountOutcomeRegisterScreen(
                     HeaderRow(
                         date = invoice?.date.toString(),
                         shop = invoice?.shop?.name.orEmpty(),
-                        total = MoneyFormatter.df.format(total)
+                        total = formatMoney(total)
                     )
 
                     LazyColumn(
@@ -340,7 +341,7 @@ private fun AccountOutcomeRegisterScreen(
                                             .padding(8.dp),
                                         contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        Text(text = "Delete", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
+                                        Text(text = "Usuń", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
                                     }
                                 },
                                 dismissContent = {
@@ -353,13 +354,13 @@ private fun AccountOutcomeRegisterScreen(
                     Button(
                         onClick = {
                             if (invoiceItems.isEmpty()) {
-                                showMessage("Empty invoice item list.\n Unable to save invoice")
+                                showMessage("Brak pozycji.\n Nie można zapisać paragonu")
                                 return@Button
                             }
 
                             val currentInvoice = invoice
                             if (currentInvoice?.shop == null || currentInvoice.date == null) {
-                                showMessage("Fill required data")
+                                showMessage("Uzupełnij wymagane dane")
                                 return@Button
                             }
 
@@ -409,7 +410,7 @@ private fun AccountOutcomeRegisterScreen(
                     onUpdateShowAddItemDialog = { showAddItemDialog = it }
                 )
             },
-            title = { Text(text = "Add invoice for") },
+            title = { Text(text = "Nowy paragon") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = accountName.orEmpty())
@@ -485,7 +486,7 @@ private fun AccountOutcomeRegisterScreen(
                     newInvoice.number = invoiceNumber
 
                     if (newInvoice.isBasicDataNotFilled()) {
-                        showMessage("Fill required data")
+                        showMessage("Uzupełnij wymagane dane")
                         hideElements(
                             onUpdateInvoice = { invoice = it },
                             onUpdateInvoiceItems = { invoiceItems = it },
@@ -543,7 +544,7 @@ private fun AccountOutcomeRegisterScreen(
 
         AlertDialog(
             onDismissRequest = { showAddItemDialog = false },
-            title = { Text(text = "Add product for") },
+            title = { Text(text = "Dodaj produkt") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -706,24 +707,24 @@ private fun InvoiceItemCard(item: InvoiceItem) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Suma: ${MoneyFormatter.df.format(item.totalPrice())}",
+                    text = "Suma: ${formatMoney(item.totalPrice())}",
                     modifier = Modifier.weight(0.35f),
                     style = MaterialTheme.typography.body2
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Ilość: ${AmountFormatter.df.format(item.amount)}",
+                    text = "Ilość: ${formatQuantity(item.amount)}",
                     modifier = Modifier.weight(0.3f),
                     style = MaterialTheme.typography.body2
                 )
                 Text(
-                    text = "Cena: ${MoneyFormatter.df.format(item.price)}",
+                    text = "Cena: ${formatMoney(item.price)}",
                     modifier = Modifier.weight(0.35f),
                     style = MaterialTheme.typography.body2
                 )
                 Text(
-                    text = "Rabat: ${MoneyFormatter.df.format(item.discount)}",
+                    text = "Rabat: ${formatMoney(item.discount)}",
                     modifier = Modifier.weight(0.35f),
                     style = MaterialTheme.typography.body2
                 )

@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatQuantity
+import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -68,7 +71,7 @@ class UpdateBudgetActivity : AppCompatActivity() {
         }
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -128,7 +131,7 @@ private fun UpdateBudgetScreen(
     val updateResource = observeResource(updateLiveData)
 
     LaunchedEffect(itemsResource?.status) {
-        if (itemsResource?.status == Status.ERROR) showMessage("Unable to load budget items")
+        if (itemsResource?.status == Status.ERROR) showMessage("Nie udało się wczytać pozycji budżetu")
     }
 
     LaunchedEffect(updateResource?.status) {
@@ -183,14 +186,14 @@ private fun UpdateBudgetScreen(
     if (plannedDialogOpen) {
         AlertDialog(
             onDismissRequest = { plannedDialogOpen = false },
-            title = { Text(text = "Update planned value for budget") },
+            title = { Text(text = "Zmień planowaną kwotę") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(text = "Spend: ${df.format(budget.spent)}")
+                    Text(text = "Wydane: ${formatMoney(budget.spent)}")
                     OutlinedTextField(
                         value = plannedText,
                         onValueChange = { plannedText = it },
-                        label = { Text(text = "Planned") },
+                        label = { Text(text = "Plan") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
@@ -204,7 +207,7 @@ private fun UpdateBudgetScreen(
                         val raw = plannedText.trim()
                         val value = raw.replace(',', '.').toBigDecimalOrNull()
                         if (value == null) {
-                            showMessage("Provided value: $raw - is not parsable to number")
+                            showMessage("Wartość $raw nie jest liczbą")
                             return@TextButton
                         }
                         updatePlanned = value
@@ -251,7 +254,7 @@ private fun BudgetHeader(
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(text = stringResource(id = com.example.internetapi.R.string.money_spend), modifier = Modifier.weight(0.4f))
-                Text(text = df.format(budget.spent), modifier = Modifier.weight(0.6f))
+                Text(text = formatMoney(budget.spent), modifier = Modifier.weight(0.6f))
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -271,7 +274,7 @@ private fun BudgetHeader(
                     text = stringResource(id = com.example.internetapi.R.string.money_planned),
                     modifier = Modifier.weight(0.4f)
                 )
-                Text(text = df.format(budget.planned), modifier = Modifier.weight(0.3f))
+                Text(text = formatMoney(budget.planned), modifier = Modifier.weight(0.3f))
                 Button(
                     onClick = onEditPlanned,
                     modifier = Modifier.weight(0.3f)
@@ -302,18 +305,18 @@ private fun BudgetItemCard(item: InvoiceDetails) {
                 style = MaterialTheme.typography.body1
             )
             Text(
-                text = df.format(item.totalPrice),
+                text = formatMoney(item.totalPrice),
                 modifier = Modifier.weight(0.24f),
                 style = MaterialTheme.typography.body1,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = df.format(item.quantity),
+                text = formatQuantity(item.quantity),
                 modifier = Modifier.weight(0.24f),
                 style = MaterialTheme.typography.body1
             )
             Text(
-                text = df.format(item.price),
+                text = formatMoney(item.price),
                 modifier = Modifier.weight(0.24f),
                 style = MaterialTheme.typography.body1
             )

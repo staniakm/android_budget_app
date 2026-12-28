@@ -652,6 +652,16 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ---
 
+## TASK-32: Polish texts, money format, dark theme (P2)
+
+**Status:** TESTING
+
+- [x] All UI texts are Polish; money is shown as `28 516,15 zł` (`formatMoney`); input fields keep the dot format.
+- [x] All screens use `InternetApiTheme`, which follows the system dark mode.
+- [x] 240 instrumentation tests passed on an isolated emulator; light and dark screens checked.
+
+---
+
 ## Suggested Execution Order
 
 1. TASK-01

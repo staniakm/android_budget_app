@@ -95,7 +95,7 @@ class AdapterDetailsBehaviorTest {
                     )
                 )
 
-                await { adapter.itemCount == 2 }
+                // The first list is set at once; waiting is not allowed on the main thread.
                 assertEquals(2, adapter.itemCount)
             }
         }
@@ -114,7 +114,7 @@ class AdapterDetailsBehaviorTest {
                 val viewModel = CategoryViewModel(CategoryRepository(FakeCategoryApiHelper()))
                 val adapter = CategoryDetailsAdapter(viewModel, activity)
                 adapter.submitList(listOf(CategoryDetails(7, "Coffee", BigDecimal("15.90"))))
-                await { adapter.itemCount == 1 }
+                assertEquals(1, adapter.itemCount)
 
                 val parent = FrameLayout(activity)
                 val holder = adapter.onCreateViewHolder(parent, 0)

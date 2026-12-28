@@ -42,7 +42,7 @@ import com.example.internetapi.api.InvoiceApiHelper
 import com.example.internetapi.api.AccountApiHelper
 import com.example.internetapi.api.BudgetApiHelper
 import com.example.internetapi.config.AccountHolder
-import com.example.internetapi.config.MoneyFormatter
+import com.example.internetapi.config.formatMoney
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.AccountIncome
@@ -84,6 +84,7 @@ class ClientFixesAccountScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private val accounts = ClientFixesAccounts()
     private val lifecycle = TestLifecycle()
     private val results = RecordingResultRegistry()
@@ -134,7 +135,7 @@ class ClientFixesAccountScreenTest {
 
     @Test
     fun reloadAfterEdit_showsNewerServerValues() {
-        composeRule.onNodeWithText("Edit").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.edit_account_btn_text)).performClick()
         composeRule.waitUntil(TIMEOUT) { results.launched.size == 1 }
         composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.STARTED) }
         accounts.accounts = listOf(account("Edited", "150.00"))
@@ -517,7 +518,7 @@ class ClientFixesTransferDialogTest {
         }
         composeRule.waitForText("2026-01-15")
         composeRule.onNodeWithText(context.getString(R.string.transfer_money)).performClick()
-        composeRule.waitForText(context.getString(R.string.dialog_title_transfer_money))
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_transfer_money))
     }
 
     private fun target() = composeRule.onNode(
@@ -740,7 +741,7 @@ class ClientFixesInvoiceAccountDialogTest {
         }
         composeRule.waitForText("Groceries")
         composeRule.onNodeWithText(context.getString(R.string.change_account)).performClick()
-        composeRule.waitForText(context.getString(R.string.dialog_title_change_account_invoice))
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_change_account_invoice))
     }
 
     private fun inDialog(name: String) = hasText(name) and hasAnyAncestor(isDialog())
@@ -910,7 +911,7 @@ class ClientFixesBudgetScreenTest {
 
         recalculate()
 
-        composeRule.waitForText("Failed to recalculate budgets")
+        composeRule.waitForText("Nie udało się przeliczyć budżetu")
         composeRule.onNodeWithText(LOADED_NOW).assertExists()
         composeRule.onNodeWithText(money("1000.00")).assertExists()
     }
@@ -945,10 +946,14 @@ private const val LOADED_NOW = "Loaded now"
 private const val LOADED_PREVIOUS = "Loaded previous"
 private const val RECALCULATED = "Recalculated"
 
-private fun money(value: String): String = MoneyFormatter.df.format(BigDecimal(value))
+private fun money(value: String): String = formatMoney(BigDecimal(value))
 
 private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.waitForText(value: String) {
     waitUntil(TIMEOUT) { onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+}
+
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.waitForDialog(title: String) {
+    waitUntil(TIMEOUT) { onAllNodes(hasText(title) and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isNotEmpty() }
 }
 
 private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.pauseAndResume(lifecycle: TestLifecycle) {

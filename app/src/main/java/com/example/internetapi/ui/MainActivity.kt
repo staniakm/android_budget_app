@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -118,13 +119,13 @@ private fun MainScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Accounts",
+                text = "Menu",
                 style = MaterialTheme.typography.h5
             )
 
             if (!showMainMenu) {
                 Text(
-                    text = "Ustaw adres serwera w Ustawieniach, aby odblokowac menu.",
+                    text = "Ustaw adres serwera w Ustawieniach, aby odblokować menu.",
                     style = MaterialTheme.typography.body1
                 )
             } else {
@@ -202,7 +203,7 @@ private fun MenuCard(
 @Preview(showBackground = true)
 @Composable
 private fun DisplayPreviewMenu() {
-    MaterialTheme {
+    InternetApiTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colors.background

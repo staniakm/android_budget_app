@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -53,7 +54,7 @@ class MediaActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background

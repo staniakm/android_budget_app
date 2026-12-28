@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -41,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.example.internetapi.config.AccountHolder
-import com.example.internetapi.config.MoneyFormatter
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.Status
@@ -58,7 +59,7 @@ class AccountActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -69,8 +70,8 @@ class AccountActivity : AppCompatActivity() {
                             Intent(this, AccountDetailsActivity::class.java).apply {
                                 putExtra("name", item.name)
                                 putExtra("accountId", item.id)
-                                putExtra("income", MoneyFormatter.df.format(item.income))
-                                putExtra("outcome", MoneyFormatter.df.format(item.expense))
+                                putExtra("income", formatMoney(item.income))
+                                putExtra("outcome", formatMoney(item.expense))
                             }.let { startActivity(it) }
                         },
                         onOpenEdit = { item, launcher ->
@@ -118,7 +119,7 @@ internal fun AccountScreen(
 
     LaunchedEffect(accountsResource?.status) {
         when (accountsResource?.status) {
-            Status.ERROR -> showMessage("Something went wrong")
+            Status.ERROR -> showMessage("Coś poszło nie tak")
             Status.SUCCESS -> {
                 val list = accountsResource.data
                 if (list != null) {
@@ -256,7 +257,7 @@ private fun AccountCard(
             }
 
             Text(
-                text = "Stan konta: ${MoneyFormatter.df.format(account.moneyAmount)}",
+                text = "Stan konta: ${formatMoney(account.moneyAmount)}",
                 style = MaterialTheme.typography.body1
             )
 
@@ -265,11 +266,11 @@ private fun AccountCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Przychód: ${MoneyFormatter.df.format(account.income)}",
+                    text = "Przychód: ${formatMoney(account.income)}",
                     style = MaterialTheme.typography.body2
                 )
                 Text(
-                    text = "Wydatki: ${MoneyFormatter.df.format(account.expense)}",
+                    text = "Wydatki: ${formatMoney(account.expense)}",
                     style = MaterialTheme.typography.body2
                 )
             }

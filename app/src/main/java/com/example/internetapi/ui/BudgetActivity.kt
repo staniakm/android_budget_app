@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.ui.theme.InternetApiTheme
+import com.example.internetapi.config.formatMoney
 import androidx.lifecycle.LiveData
 import com.example.internetapi.api.Resource
 import android.app.Activity
@@ -43,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.activity.result.contract.ActivityResultContracts
-import com.example.internetapi.config.MoneyFormatter.df
 import com.example.internetapi.functions.getSerializableExtraCompat
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Budget
@@ -61,7 +62,7 @@ class BudgetActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
@@ -134,10 +135,10 @@ internal fun BudgetScreen(
 
     LaunchedEffect(budgetsResource?.status) {
         when (budgetsResource?.status) {
-            Status.ERROR -> showMessage("Failed to load budgets data")
+            Status.ERROR -> showMessage("Nie udało się wczytać budżetu")
             Status.SUCCESS -> {
                 if (budgetsResource?.data?.budgets?.isEmpty() == true) {
-                    showMessage("No data available. Please add new data")
+                    showMessage("Brak danych. Dodaj nowe.")
                 }
             }
             else -> Unit
@@ -154,7 +155,7 @@ internal fun BudgetScreen(
             }
             Status.ERROR -> {
                 recalcLiveData = null
-                showMessage("Failed to recalculate budgets")
+                showMessage("Nie udało się przeliczyć budżetu")
             }
             else -> Unit
         }
@@ -203,9 +204,9 @@ internal fun BudgetScreen(
             val totalPlanned = totalPlannedOverride ?: budget?.totalPlanned
 
             BudgetTotals(
-                totalEarned = totalEarned?.let(df::format) ?: "-",
-                totalPlanned = totalPlanned?.let(df::format) ?: "-",
-                totalSpend = totalSpend?.let(df::format) ?: "-",
+                totalEarned = totalEarned?.let(::formatMoney) ?: "-",
+                totalPlanned = totalPlanned?.let(::formatMoney) ?: "-",
+                totalSpend = totalSpend?.let(::formatMoney) ?: "-",
                 onRecalculate = {
                     // Overlapping requests for one month may collide on the server.
                     if (recalcLiveData == null) recalcLiveData = viewModel.recalculateBudgets()
@@ -219,7 +220,7 @@ internal fun BudgetScreen(
             ) {
                 if (budgetsResource?.status == Status.LOADING) {
                     item {
-                        Text(text = "Loading...", style = MaterialTheme.typography.body1)
+                        Text(text = "Wczytywanie...", style = MaterialTheme.typography.body1)
                     }
                 }
 
@@ -309,11 +310,11 @@ private fun MonthBudgetCard(
                 )
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Zap: ${df.format(budget.planned)}",
+                        text = "Zap: ${formatMoney(budget.planned)}",
                         style = MaterialTheme.typography.body2
                     )
                     Text(
-                        text = "Wyd: ${df.format(budget.spent)}",
+                        text = "Wyd: ${formatMoney(budget.spent)}",
                         style = MaterialTheme.typography.body2,
                         color = spendColor
                     )

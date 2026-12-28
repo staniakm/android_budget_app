@@ -40,7 +40,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.R
 import com.example.internetapi.api.AccountApiHelper
 import com.example.internetapi.api.DepositApiHelper
-import com.example.internetapi.config.MoneyFormatter
+import com.example.internetapi.config.formatMoney
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.AccountIncome
 import com.example.internetapi.models.AccountIncomeRequest
@@ -379,7 +379,7 @@ class DepositScreenTest {
 
     private fun text(id: Int) = context.getString(id)
 
-    private fun money(value: String) = MoneyFormatter.df.format(BigDecimal(value))
+    private fun money(value: String) = formatMoney(BigDecimal(value))
 
     private companion object {
         const val TIMEOUT = 5_000L
