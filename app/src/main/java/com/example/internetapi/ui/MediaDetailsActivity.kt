@@ -1,7 +1,10 @@
 package com.example.internetapi.ui
 
+import com.example.internetapi.config.formatQuantity
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
-import android.app.DatePickerDialog
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.viewModels
@@ -12,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -45,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
@@ -76,6 +77,8 @@ class MediaDetailsActivity : AppCompatActivity() {
         val extra = intent.extras
         val mediaTypeId = extra?.getInt("mediaId") ?: -1
         val name = extra?.getString("name")
+
+        supportActionBar?.subtitle = name
 
         setContent {
             InternetApiTheme {
@@ -111,7 +114,7 @@ private data class PendingRemoval(
 
 @Composable
 @OptIn(ExperimentalMaterialApi::class)
-private fun MediaDetailsScreen(
+internal fun MediaDetailsScreen(
     viewModel: MediaViewModel,
     mediaTypeId: Int,
     title: String?,
@@ -144,7 +147,7 @@ private fun MediaDetailsScreen(
     }
 
     var showAddDialog by rememberSaveable(mediaTypeId) { mutableStateOf(false) }
-    var valueText by rememberSaveable(mediaTypeId) { mutableStateOf("0.0") }
+    var valueText by rememberSaveable(mediaTypeId) { mutableStateOf("") }
     var selectedYear by rememberSaveable(mediaTypeId) { mutableStateOf(java.time.LocalDate.now().year) }
     var selectedMonth by rememberSaveable(mediaTypeId) { mutableStateOf(java.time.LocalDate.now().monthValue) }
     var selectedDay by rememberSaveable(mediaTypeId) { mutableStateOf(java.time.LocalDate.now().dayOfMonth) }
@@ -209,7 +212,10 @@ private fun MediaDetailsScreen(
         scaffoldState = scaffoldState,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
-                Text(text = "+")
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(id = R.string.add_action)
+                )
             }
         }
     ) { innerPadding ->
@@ -223,14 +229,6 @@ private fun MediaDetailsScreen(
                 contentPadding = PaddingValues(MediaDetailsDefaults.ScreenPadding.dp),
                 verticalArrangement = Arrangement.spacedBy(MediaDetailsDefaults.ItemSpacing.dp)
             ) {
-                item {
-                    Text(
-                        text = title ?: "Szczegóły mediów",
-                        style = MaterialTheme.typography.h5,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
                 itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                     val dismissState = rememberDismissState(
                         confirmStateChange = { state ->
@@ -285,28 +283,10 @@ private fun MediaDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val context = LocalContext.current
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = String.format("%04d-%02d-%02d", selectedYear, selectedMonth, selectedDay))
-                        TextButton(onClick = {
-                            DatePickerDialog(
-                                context,
-                                { _, y, m, d ->
-                                    selectedYear = y
-                                    selectedMonth = m + 1
-                                    selectedDay = d
-                                },
-                                selectedYear,
-                                selectedMonth - 1,
-                                selectedDay
-                            ).show()
-                        }) {
-                            Text(text = "Zmień datę")
-                        }
+                    DateField(date = java.time.LocalDate.of(selectedYear, selectedMonth, selectedDay)) {
+                        selectedYear = it.year
+                        selectedMonth = it.monthValue
+                        selectedDay = it.dayOfMonth
                     }
 
                     OutlinedTextField(
@@ -353,34 +333,18 @@ private fun MediaUsageCard(
 ) {
     val change = item.meterRead.minus(previous)
     Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(MediaDetailsDefaults.CardPadding.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(MediaDetailsDefaults.CardPadding.dp)
         ) {
             Text(
-                text = "${item.month}-${item.year}",
-                modifier = Modifier.weight(0.22f),
-                style = MaterialTheme.typography.body1
+                text = monthSwitcherLabels(java.time.LocalDate.of(item.year, item.month, 1), 0).current,
+                style = MaterialTheme.typography.subtitle1,
+                fontWeight = FontWeight.SemiBold
             )
-            Text(
-                text = change.toString(),
-                modifier = Modifier.weight(0.24f),
-                style = MaterialTheme.typography.body1,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = item.meterRead.toString(),
-                modifier = Modifier.weight(0.25f),
-                style = MaterialTheme.typography.body1
-            )
-            Text(
-                text = previous.toString(),
-                modifier = Modifier.weight(0.25f),
-                style = MaterialTheme.typography.body1
-            )
+            Text(text = "Zużycie: ${formatQuantity(change)}", style = MaterialTheme.typography.body1)
+            Text(text = "Odczyt: ${formatQuantity(item.meterRead)}", style = MaterialTheme.typography.caption)
         }
     }
 }

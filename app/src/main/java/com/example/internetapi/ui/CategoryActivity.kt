@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,7 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.global.MonthSelector
 import com.example.internetapi.models.Category
@@ -82,7 +79,7 @@ class CategoryActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun CategoryScreen(
+internal fun CategoryScreen(
     viewModel: CategoryViewModel,
     onOpenDetails: (Category) -> Unit
 ) {
@@ -100,11 +97,6 @@ private fun CategoryScreen(
     LaunchedEffect(categoriesResource?.status) {
         when (categoriesResource?.status) {
             Status.ERROR -> showMessage("Nie udało się wczytać kategorii")
-            Status.SUCCESS -> {
-                if (categoriesResource.data?.isEmpty() == true) {
-                    showMessage("Brak danych. Dodaj nowe.")
-                }
-            }
             else -> Unit
         }
     }
@@ -139,12 +131,8 @@ private fun CategoryScreen(
                 contentPadding = PaddingValues(CategoryDefaults.ScreenPadding.dp),
                 verticalArrangement = Arrangement.spacedBy(CategoryDefaults.ItemSpacing.dp)
             ) {
-                item {
-                    Text(
-                        text = stringResource(id = com.example.internetapi.R.string.title_activity_category),
-                        style = MaterialTheme.typography.h5
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                if (items.isEmpty() && categoriesResource?.status == Status.SUCCESS) {
+                    item { Text(text = "Brak danych. Dodaj nowe.") }
                 }
 
                 items(items) { category ->
@@ -164,7 +152,7 @@ private fun CategoryCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        elevation = 6.dp
+        elevation = 3.dp
     ) {
         Column(
             modifier = Modifier
@@ -177,19 +165,18 @@ private fun CategoryCard(
                 style = MaterialTheme.typography.h6
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Ostatni miesiąc:\n${formatMoney(category.monthSummary)}",
-                    style = MaterialTheme.typography.body1
-                )
-                Text(
-                    text = "Rok:\n${formatMoney(category.yearSummary)}",
-                    style = MaterialTheme.typography.body1
-                )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                CategorySum("Miesiąc", formatMoney(category.monthSummary), Modifier.weight(1f))
+                CategorySum("Rok", formatMoney(category.yearSummary), Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun CategorySum(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(text = label, style = MaterialTheme.typography.caption)
+        Text(text = value, style = MaterialTheme.typography.subtitle1)
     }
 }

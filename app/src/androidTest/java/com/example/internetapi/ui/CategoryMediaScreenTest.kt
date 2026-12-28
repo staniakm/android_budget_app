@@ -1,0 +1,408 @@
+package com.example.internetapi.ui
+
+import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.internetapi.api.CategoryApiHelper
+import com.example.internetapi.api.MediaApiHelper
+import com.example.internetapi.config.formatMoney
+import com.example.internetapi.config.formatQuantity
+import com.example.internetapi.global.MonthSelector
+import com.example.internetapi.models.Category
+import com.example.internetapi.models.CategoryDetails
+import com.example.internetapi.models.MediaRegisterRequest
+import com.example.internetapi.models.MediaType
+import com.example.internetapi.models.MediaTypeRequest
+import com.example.internetapi.models.MediaUsage
+import com.example.internetapi.repository.CategoryRepository
+import com.example.internetapi.repository.MediaRepository
+import com.example.internetapi.ui.viewModel.CategoryViewModel
+import com.example.internetapi.ui.viewModel.MediaViewModel
+import kotlinx.coroutines.CompletableDeferred
+import okhttp3.ResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import retrofit2.Response
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.abs
+
+private const val WAIT = 5_000L
+private const val ADD = "Dodaj"
+private const val MORE_ACTIONS = "Więcej"
+private const val NO_DATA = "Brak danych. Dodaj nowe."
+
+private fun ComposeContentTestRule.awaitText(value: String) {
+    waitUntil(WAIT) { onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+}
+
+private fun amount(value: String) = formatMoney(BigDecimal(value))
+
+private fun <T> loadError(): Response<T> =
+    Response.error(500, ResponseBody.create(null, """{"code":"INTERNAL_ERROR","message":"Down"}"""))
+
+/** The category list, on a fake API helper, so no server is contacted. */
+@RunWith(AndroidJUnit4::class)
+class CategoryScreenLayoutTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val categories = FakeCategories()
+    private val opened = CopyOnWriteArrayList<Int>()
+
+    @Before
+    fun resetMonth() {
+        MonthSelector.month = 0
+    }
+
+    @After
+    fun restoreMonth() {
+        MonthSelector.month = 0
+    }
+
+    @Test
+    fun card_showsNameAndLabelledSumsWithoutAHeading() {
+        openScreen()
+        composeRule.awaitText("Food")
+
+        listOf("Food", "Miesiąc", amount("12.50"), "Rok", amount("300.00")).forEach {
+            composeRule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("Kategorie").assertDoesNotExist()
+        composeRule.onNodeWithText("Ostatni miesiąc", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
+    }
+
+    @Test
+    fun cardTap_opensTheCategory() {
+        openScreen()
+        composeRule.awaitText("Food")
+
+        composeRule.onNodeWithText("Food").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(4), opened.toList())
+    }
+
+    @Test
+    fun emptyList_isToldOnlyInTheContent() {
+        categories.items = emptyList()
+        openScreen()
+        composeRule.awaitText(NO_DATA)
+        composeRule.waitForIdle()
+
+        // A snackbar would be a second node with this text.
+        assertEquals(1, composeRule.onAllNodesWithText(NO_DATA).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun loadingAndFailure_doNotSayTheListIsEmpty() {
+        val gate = CompletableDeferred<Unit>().also { categories.gate = it }
+        categories.failure = true
+        openScreen()
+        composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.awaitText("Nie udało się wczytać kategorii")
+        composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
+    }
+
+    private fun openScreen() {
+        val viewModel = CategoryViewModel(CategoryRepository(categories))
+        composeRule.setContent {
+            MaterialTheme { CategoryScreen(viewModel = viewModel, onOpenDetails = { opened += it.id }) }
+        }
+        composeRule.waitUntil(WAIT) { categories.loads > 0 }
+    }
+}
+
+/** The items of one category, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class CategoryDetailsScreenLayoutTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val categories = FakeCategories()
+
+    @Test
+    fun rows_showNameAndPriceWithoutAHeading() {
+        openScreen()
+
+        listOf("Bread" to "4.20", "Milk" to "3.10").forEach { (name, price) ->
+            fun centre(text: String) =
+                composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+            assertTrue(name, abs(centre(name) - centre(amount(price))) < composeRule.density.density * 24)
+        }
+        composeRule.onNodeWithText("Food").assertDoesNotExist()
+        composeRule.onNodeWithText("...").assertDoesNotExist()
+    }
+
+    @Test
+    fun moreButton_offersBothActions() {
+        openScreen()
+
+        composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].assertHasClickAction().performClick()
+
+        listOf("Zmień kategorię", "Pokaż wydatki miesiąca").forEach {
+            composeRule.onNode(hasText(it) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun changeCategory_opensItsDialogForThatItem() {
+        openScreen()
+
+        composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].performClick()
+        composeRule.onNodeWithText("Zmień kategorię").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNode(isPopup()).assertDoesNotExist()
+        composeRule.onNode(hasText("Milk") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+    }
+
+    @Test
+    fun monthExpenses_stillSaysItIsNotAvailable() {
+        openScreen()
+
+        composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[0].performClick()
+        composeRule.onNodeWithText("Pokaż wydatki miesiąca").performClick()
+
+        composeRule.awaitText("Jeszcze niedostępne")
+    }
+
+    private fun openScreen() {
+        val viewModel = CategoryViewModel(CategoryRepository(categories))
+        composeRule.setContent {
+            MaterialTheme { CategoryDetailsScreen(viewModel = viewModel, categoryId = 4, title = "Food") }
+        }
+        composeRule.awaitText("Bread")
+        composeRule.waitForIdle()
+    }
+}
+
+/** The media types, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class MediaScreenLayoutTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val media = FakeMedia()
+
+    @Test
+    fun list_hasNoHeadingAndAnAddIcon() {
+        val viewModel = MediaViewModel(MediaRepository(media))
+        composeRule.setContent { MaterialTheme { MediaScreen(viewModel = viewModel, onOpenDetails = {}) } }
+        composeRule.awaitText("Water")
+
+        composeRule.onNodeWithText("Media").assertDoesNotExist()
+        composeRule.onNodeWithText("+").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(ADD).assertHasClickAction().performClick()
+
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).assertIsDisplayed()
+    }
+}
+
+/** The meter readings of one media type, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class MediaDetailsScreenLayoutTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val media = FakeMedia()
+    private val today = LocalDate.now()
+
+    @Test
+    fun cards_showMonthUsageAndReading() {
+        openScreen()
+
+        val expected = listOf(
+            "Grudzień 2026", usage("20.5"), reading("130.5"),
+            "Listopad 2026", usage("10"), reading("110"),
+            "Styczeń 2026", usage("100"), reading("100")
+        )
+        val tops = expected.map {
+            composeRule.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot.top
+        }
+        // Each card is below the previous one.
+        (0..1).forEach { card ->
+            val lowest = tops.subList(card * 3, card * 3 + 3).maxOf { it }
+            val next = tops.subList(card * 3 + 3, card * 3 + 6).minOf { it }
+            assertTrue("$expected at $tops", lowest < next)
+        }
+        composeRule.onNodeWithText("Water").assertDoesNotExist()
+        composeRule.onNodeWithText("12-2026").assertDoesNotExist()
+    }
+
+    @Test
+    fun swipe_removesThatReading() {
+        openScreen()
+
+        composeRule.onNodeWithText("Listopad 2026").performTouchInput { swipeLeft() }
+
+        composeRule.waitUntil(WAIT) { media.removed.isNotEmpty() }
+        composeRule.waitForIdle()
+        assertEquals(listOf(2), media.removed.toList())
+        composeRule.onNodeWithText("Listopad 2026").assertDoesNotExist()
+    }
+
+    @Test
+    fun addDialog_startsWithTodayAndNoValue() {
+        openDialog()
+
+        composeRule.dateField().assert(hasText(polishDate(today)))
+        composeRule.onNodeWithText("Zmień datę").assertDoesNotExist()
+        composeRule.assertNoDatePicker()
+        assertEquals("", valueField().fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun emptyValue_isRejected() {
+        openDialog()
+
+        confirm()
+
+        composeRule.waitUntil(WAIT) {
+            composeRule.onAllNodesWithText("nie jest liczbą", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(emptyList<MediaRegisterRequest>(), media.added.toList())
+    }
+
+    @Test
+    fun reading_isSentWithTheMonthOfTheChosenDate() {
+        openDialog()
+        val date = today.minusDays(40)
+        composeRule.pickDate(date, "OK")
+        composeRule.dateField().assert(hasText(polishDate(date)))
+        valueField().performTextReplacement("140,5")
+
+        confirm()
+
+        composeRule.waitUntil(WAIT) { media.added.isNotEmpty() }
+        assertEquals(
+            listOf(MediaRegisterRequest(3, BigDecimal("140.5"), date.year, date.monthValue)),
+            media.added.toList()
+        )
+    }
+
+    private fun usage(value: String) = "Zużycie: ${formatQuantity(BigDecimal(value))}"
+
+    private fun reading(value: String) = "Odczyt: ${formatQuantity(BigDecimal(value))}"
+
+    private fun valueField() =
+        composeRule.onNode(hasSetTextAction() and hasText("Odczyt") and hasAnyAncestor(isDialog()))
+
+    private fun confirm() {
+        composeRule.onNodeWithText("OK").performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun openDialog() {
+        openScreen()
+        composeRule.onNodeWithContentDescription(ADD).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun openScreen() {
+        val viewModel = MediaViewModel(MediaRepository(media))
+        composeRule.setContent {
+            MaterialTheme {
+                MediaDetailsScreen(
+                    viewModel = viewModel,
+                    mediaTypeId = 3,
+                    title = "Water",
+                    failedToLoadMessage = "Load failed",
+                    failedToAddMessage = "Add failed",
+                    failedToRemoveMessage = "Remove failed",
+                    removedMessage = "Removed"
+                )
+            }
+        }
+        composeRule.awaitText("Grudzień 2026")
+        composeRule.waitForIdle()
+    }
+}
+
+private class FakeCategories : CategoryApiHelper {
+    @Volatile var loads = 0
+    @Volatile var failure = false
+
+    /** Holds the loads of categories until completed. */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+    @Volatile var items = listOf(Category(4, "Food", BigDecimal("12.50"), BigDecimal("300.00")))
+
+    override suspend fun getCategories(): Response<List<Category>> {
+        loads += 1
+        gate?.await()
+        return if (failure) loadError() else Response.success(items)
+    }
+
+    override suspend fun getCategoryDetails(categoryId: Int): Response<List<CategoryDetails>> =
+        Response.success(
+            listOf(
+                CategoryDetails(1, "Bread", BigDecimal("4.20")),
+                CategoryDetails(2, "Milk", BigDecimal("3.10"))
+            )
+        )
+}
+
+private class FakeMedia : MediaApiHelper {
+    val added = CopyOnWriteArrayList<MediaRegisterRequest>()
+    val removed = CopyOnWriteArrayList<Int>()
+
+    /** Newest first, as the server sends them. */
+    private val usages = listOf(
+        MediaUsage(3, 2026, 12, BigDecimal("130.5")),
+        MediaUsage(2, 2026, 11, BigDecimal("110.0")),
+        MediaUsage(1, 2026, 1, BigDecimal("100.0"))
+    )
+
+    override suspend fun getMediaTypes(): Response<List<MediaType>> =
+        Response.success(listOf(MediaType(3, "Water")))
+
+    override suspend fun addNewMediaType(mediaTypeRequest: MediaTypeRequest): Response<MediaType> =
+        error("Not used by these tests")
+
+    override suspend fun getMediaUsageByType(mediaTypeId: Int): Response<List<MediaUsage>> =
+        Response.success(usages)
+
+    override suspend fun addMediaUsageEntry(mediaUsageRequest: MediaRegisterRequest): Response<List<MediaUsage>> {
+        added += mediaUsageRequest
+        return Response.success(usages)
+    }
+
+    override suspend fun removeMediaUsageItem(id: Int): Response<Void> {
+        removed += id
+        return Response.success(null)
+    }
+}

@@ -734,3 +734,7 @@ Status: TESTING. Donut chart with total and a legend, normal action bar; JVM and
 ## TASK-43
 
 Status: TESTING. Budget summary card and clearer category cards; JVM and 19 budget screen tests pass, checked on the local API.
+
+## TASK-44
+
+Status: TESTING. Categories and media screens match the account screens; JVM and 18 category/media tests pass, checked on the local API.

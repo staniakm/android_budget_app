@@ -1,5 +1,11 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.IconButton
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.ui.res.stringResource
+import com.example.internetapi.R
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.os.Bundle
@@ -61,6 +67,8 @@ class CategoryDetailsActivity : AppCompatActivity() {
         val categoryId = intent.extras?.getInt("categoryId") ?: -1
         val categoryName = intent.extras?.getString("name")
 
+        supportActionBar?.subtitle = categoryName
+
         setContent {
             InternetApiTheme {
                 Surface(
@@ -86,7 +94,7 @@ private object CategoryDetailsDefaults {
 }
 
 @Composable
-private fun CategoryDetailsScreen(
+internal fun CategoryDetailsScreen(
     viewModel: CategoryViewModel,
     categoryId: Int,
     title: String?
@@ -136,13 +144,6 @@ private fun CategoryDetailsScreen(
                 contentPadding = PaddingValues(CategoryDetailsDefaults.ScreenPadding.dp),
                 verticalArrangement = Arrangement.spacedBy(CategoryDetailsDefaults.ItemSpacing.dp)
             ) {
-                item {
-                    Text(
-                        text = title ?: "Szczegóły kategorii",
-                        style = MaterialTheme.typography.h5
-                    )
-                }
-
                 items(items, key = { it.assortmentId }) { detail ->
                     CategoryDetailCard(
                         detail = detail,
@@ -255,38 +256,16 @@ private fun CategoryDetailCard(
     onChangeCategory: () -> Unit,
     onShowMonthExpenses: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = 6.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(CategoryDetailsDefaults.CardPadding.dp),
-            verticalArrangement = Arrangement.spacedBy(CategoryDetailsDefaults.CardInnerSpacing.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = detail.name,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.h6
-                )
-
-                CategoryDetailOverflowMenu(
-                    onChangeCategory = onChangeCategory,
-                    onShowMonthExpenses = onShowMonthExpenses
-                )
-            }
-
-            Text(
-                text = formatMoney(detail.price),
-                style = MaterialTheme.typography.body1
+    EntryRow(
+        name = detail.name,
+        amount = formatMoney(detail.price),
+        trailing = {
+            CategoryDetailOverflowMenu(
+                onChangeCategory = onChangeCategory,
+                onShowMonthExpenses = onShowMonthExpenses
             )
         }
-    }
+    )
 }
 
 @Composable
@@ -296,14 +275,12 @@ private fun CategoryDetailOverflowMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        Text(
-            text = "...",
-            modifier = Modifier
-                .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.h6,
-            fontWeight = FontWeight.Bold
-        )
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(id = R.string.more_actions)
+            )
+        }
 
         DropdownMenu(
             expanded = expanded,

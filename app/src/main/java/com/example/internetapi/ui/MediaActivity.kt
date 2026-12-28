@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.content.Intent
 import android.os.Bundle
@@ -77,7 +80,7 @@ class MediaActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun MediaScreen(
+internal fun MediaScreen(
     viewModel: MediaViewModel,
     onOpenDetails: (MediaType) -> Unit
 ) {
@@ -138,7 +141,10 @@ private fun MediaScreen(
         scaffoldState = scaffoldState,
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
-                Text(text = "+")
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = stringResource(id = R.string.add_action)
+                )
             }
         }
     ) { innerPadding ->
@@ -153,13 +159,6 @@ private fun MediaScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Text(
-                        text = stringResource(id = R.string.title_activity_media),
-                        style = MaterialTheme.typography.h5
-                    )
-                }
-
                 if (items.isEmpty() && mediaTypesResource?.status == Status.SUCCESS) {
                     item {
                         Text(
