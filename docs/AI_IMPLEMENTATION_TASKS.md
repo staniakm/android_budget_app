@@ -730,3 +730,7 @@ Status: TESTING. Receipt header with shop, date and total; account name on the a
 ## TASK-42
 
 Status: TESTING. Donut chart with total and a legend, normal action bar; JVM and 9 chart screen tests pass, checked on the local API.
+
+## TASK-43
+
+Status: TESTING. Budget summary card and clearer category cards; JVM and 19 budget screen tests pass, checked on the local API.

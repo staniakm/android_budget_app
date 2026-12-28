@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.TextButton
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import androidx.lifecycle.LiveData
@@ -15,14 +18,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -40,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -136,11 +135,6 @@ internal fun BudgetScreen(
     LaunchedEffect(budgetsResource?.status) {
         when (budgetsResource?.status) {
             Status.ERROR -> showMessage("Nie udało się wczytać budżetu")
-            Status.SUCCESS -> {
-                if (budgetsResource?.data?.budgets?.isEmpty() == true) {
-                    showMessage("Brak danych. Dodaj nowe.")
-                }
-            }
             else -> Unit
         }
     }
@@ -220,7 +214,13 @@ internal fun BudgetScreen(
             ) {
                 if (budgetsResource?.status == Status.LOADING) {
                     item {
-                        Text(text = "Wczytywanie...", style = MaterialTheme.typography.body1)
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (budget != null && displayedBudgets.isEmpty()) {
+                    item {
+                        Text(text = "Brak danych. Dodaj nowe.")
                     }
                 }
 
@@ -242,39 +242,33 @@ private fun BudgetTotals(
     totalSpend: String,
     onRecalculate: () -> Unit
 ) {
-    Column(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(top = 6.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp),
+        elevation = 6.dp
     ) {
-        TotalsRow(label = stringResource(id = com.example.internetapi.R.string.money_earned), value = totalEarned)
-        TotalsRow(label = stringResource(id = com.example.internetapi.R.string.money_planned), value = totalPlanned)
-        TotalsRow(label = stringResource(id = com.example.internetapi.R.string.money_spend), value = totalSpend)
-
-        Spacer(modifier = Modifier.height(4.dp))
-        Button(
-            onClick = onRecalculate,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(text = stringResource(id = com.example.internetapi.R.string.recalculate))
+        Column(modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TotalColumn(com.example.internetapi.R.string.money_earned, totalEarned, Modifier.weight(1f))
+                TotalColumn(com.example.internetapi.R.string.money_planned, totalPlanned, Modifier.weight(1f))
+                TotalColumn(com.example.internetapi.R.string.money_spend, totalSpend, Modifier.weight(1f))
+            }
+            TextButton(onClick = onRecalculate, modifier = Modifier.align(Alignment.End)) {
+                Text(text = stringResource(id = com.example.internetapi.R.string.recalculate))
+            }
         }
     }
 }
 
 @Composable
-private fun TotalsRow(
-    label: String,
-    value: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = label, style = MaterialTheme.typography.body1)
-        Text(text = value, style = MaterialTheme.typography.body1, fontWeight = FontWeight.SemiBold)
+private fun TotalColumn(label: Int, value: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(text = stringResource(id = label), style = MaterialTheme.typography.caption)
+        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -284,52 +278,49 @@ private fun MonthBudgetCard(
     onClick: () -> Unit
 ) {
     val spendIsOverPlanned = budget.spent > budget.planned
-    val spendColor = if (spendIsOverPlanned) Color.Red else Color(0xFF2E7D32)
-    val progressColor = if (spendIsOverPlanned) Color.Red else Color(0xFF1976D2)
+    val progressColor = if (spendIsOverPlanned) outcomeColor() else MaterialTheme.colors.primary
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        elevation = 6.dp
+        elevation = 3.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(BudgetDefaults.CardPadding.dp),
-            verticalArrangement = Arrangement.spacedBy(BudgetDefaults.CardInnerSpacing.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = budget.category,
-                    style = MaterialTheme.typography.h6
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.subtitle1,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Zap: ${formatMoney(budget.planned)}",
-                        style = MaterialTheme.typography.body2
-                    )
-                    Text(
-                        text = "Wyd: ${formatMoney(budget.spent)}",
-                        style = MaterialTheme.typography.body2,
-                        color = spendColor
-                    )
-                }
+                Text(text = "${budget.percentage}%", style = MaterialTheme.typography.body2)
             }
-
-            Text(
-                text = "${budget.percentage}%",
-                style = MaterialTheme.typography.body2
-            )
             LinearProgressIndicator(
                 progress = (budget.percentage.coerceIn(0, 100) / 100f),
                 modifier = Modifier.fillMaxWidth(),
                 color = progressColor
             )
+            Text(
+                text = "${formatMoney(budget.spent)} z ${formatMoney(budget.planned)}",
+                style = MaterialTheme.typography.body2
+            )
+            if (spendIsOverPlanned) {
+                Text(
+                    text = "Przekroczono o ${formatMoney(budget.spent - budget.planned)}",
+                    color = outcomeColor(),
+                    style = MaterialTheme.typography.caption
+                )
+            }
         }
     }
 }
