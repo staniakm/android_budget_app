@@ -662,6 +662,16 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ---
 
+## TASK-33: Readable account operations list (P2)
+
+**Status:** TESTING
+
+- [x] The list asks for the selected month, is grouped by day and shows the name and a signed, coloured amount.
+- [x] Tests written first; 34 affected tests passed; checked on the local test API.
+- [ ] The backend change (`name`, `?month=`) is not committed or deployed. Until then rows show `Wydatek`/`Przychód` and the last 10 operations of all time.
+
+---
+
 ## Suggested Execution Order
 
 1. TASK-01

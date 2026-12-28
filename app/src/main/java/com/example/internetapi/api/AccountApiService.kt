@@ -48,7 +48,10 @@ interface AccountApiService {
     suspend fun getIncomeTypes(): Response<List<IncomeType>>
 
     @GET("$ACCOUNT/{accountId}/operations")
-    suspend fun getAccountOperations(@Path("accountId") accountId: Int): Response<List<AccountOperation>>
+    suspend fun getAccountOperations(
+        @Path("accountId") accountId: Int,
+        @Query("month") month: Int
+    ): Response<List<AccountOperation>>
 
 }
 
@@ -83,7 +86,7 @@ class AccountApiHelperImpl @Inject constructor(private val apiService: AccountAp
     }
 
     override suspend fun getAccountOperations(accountId: Int): Response<List<AccountOperation>> {
-        return apiService.getAccountOperations(accountId)
+        return apiService.getAccountOperations(accountId, MonthSelector.month)
     }
 }
 

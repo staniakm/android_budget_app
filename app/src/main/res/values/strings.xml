@@ -232,4 +232,7 @@
     <string name="bond_rate_source_manual">ręczna</string>
     <string name="bond_rate_source_nbp">NBP</string>
     <string name="bond_rate_source_gus">GUS</string>
+    <string name="operations_empty">Brak operacji w tym miesiącu</string>
+    <string name="operation_outcome">Wydatek</string>
+    <string name="operation_income">Przychód</string>
 </resources>

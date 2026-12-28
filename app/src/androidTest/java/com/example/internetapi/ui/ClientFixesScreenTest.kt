@@ -2,6 +2,12 @@ package com.example.internetapi.ui
 
 import android.app.Activity
 import android.content.Context
+import org.junit.Assert.assertTrue
+import kotlin.math.abs
+import java.util.Locale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasClickAction
 import android.content.Intent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -322,7 +328,7 @@ class ClientFixesAccountDetailsScreenTest {
                 }
             }
         }
-        composeRule.waitForText("2026-01-15")
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
         composeRule.waitForIdle()
     }
 
@@ -516,7 +522,7 @@ class ClientFixesTransferDialogTest {
                 }
             }
         }
-        composeRule.waitForText("2026-01-15")
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
         composeRule.onNodeWithText(context.getString(R.string.transfer_money)).performClick()
         composeRule.waitForDialog(context.getString(R.string.dialog_title_transfer_money))
     }
@@ -617,7 +623,7 @@ class ClientFixesIncomeDialogTest {
                 )
             }
         }
-        composeRule.waitForText("2026-01-15")
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
         composeRule.onNodeWithText(context.getString(R.string.add_income)).performClick()
         composeRule.waitForText("Salary")
     }
@@ -772,6 +778,203 @@ class ClientFixesInvoiceAccountDialogTest {
     private fun assertMovedTo(account: Int) {
         composeRule.waitUntil(TIMEOUT) { invoices.moves.isNotEmpty() }
         assertEquals(listOf(UpdateInvoiceAccountRequest(31, ACCOUNT_ID, account)), invoices.moves.toList())
+    }
+}
+
+/** The list of account operations. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesOperationsListTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val accounts = ClientFixesAccounts()
+    private val openedInvoices = CopyOnWriteArrayList<Long>()
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun useAnotherLocale() {
+        MonthSelector.month = 0
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun restoreLocale() {
+        Locale.setDefault(defaultLocale)
+    }
+
+    @Test
+    fun operations_areGroupedByDayNewestFirstInServerOrder() {
+        accounts.operations = listOf(
+            outcome(1, "2026-12-27", "B first"),
+            outcome(2, "2026-12-28", "A first"),
+            income(3, "2026-12-27", "B second"),
+            income(4, "2026-12-28", "A second"),
+            outcome(5, "2026-11-30", "C")
+        )
+        openScreen()
+
+        val expected = listOf(
+            "28 grudnia 2026", "A first", "A second",
+            "27 grudnia 2026", "B first", "B second",
+            "30 listopada 2026", "C"
+        )
+        composeRule.waitForText("28 grudnia 2026")
+        expected.forEach { assertEquals(it, 1, composeRule.onAllNodesWithText(it).fetchSemanticsNodes().size) }
+        assertEquals(expected, expected.sortedBy { top(it) })
+    }
+
+    @Test
+    fun dayHeaders_haveNoLeadingZeroAndPolishMonths() {
+        accounts.operations = listOf(
+            outcome(1, "2026-09-10", "Nine"),
+            outcome(2, "2026-05-03", "Five"),
+            outcome(3, "2026-01-01", "One")
+        )
+        openScreen()
+
+        listOf("10 września 2026", "3 maja 2026", "1 stycznia 2026").forEach { composeRule.waitForText(it) }
+    }
+
+    @Test
+    fun rows_haveNoDateAndNoArrow() {
+        accounts.operations = listOf(
+            outcome(1, "2026-12-28", "Biedronka"),
+            income(2, "2026-12-28", "Wypłata")
+        )
+        openScreen()
+
+        composeRule.waitForText("Biedronka")
+        composeRule.onNodeWithText("2026-12-28").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("OUTCOME", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("INCOME", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun rows_showNameAndSignedAmount() {
+        accounts.operations = listOf(
+            outcome(1, "2026-12-28", "Biedronka", "12"),
+            income(2, "2026-12-28", "Wypłata", "25.11")
+        )
+        openScreen()
+
+        composeRule.waitForText("Biedronka")
+        assertSameRow("Biedronka", "-12,00\u00A0zł")
+        assertSameRow("Wypłata", "+25,11\u00A0zł")
+    }
+
+    @Test
+    fun rowsWithoutName_showWhatTheyAre() {
+        accounts.operations = listOf(
+            outcome(1, "2026-12-28", null, "1"),
+            income(2, "2026-12-27", null, "2"),
+            outcome(3, "2026-12-26", "  ", "3"),
+            income(4, "2026-12-25", "", "4")
+        )
+        openScreen()
+
+        composeRule.waitForText("Wydatek")
+        assertEquals(2, composeRule.onAllNodesWithText("Wydatek").fetchSemanticsNodes().size)
+        assertEquals(2, composeRule.onAllNodesWithText("Przychód").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun tapOnOutcome_opensItsInvoice() {
+        accounts.operations = listOf(
+            income(31, "2026-12-28", "Wypłata"),
+            outcome(31, "2026-12-28", "Biedronka")
+        )
+        openScreen()
+        composeRule.waitForText("Biedronka")
+
+        composeRule.onNodeWithText("Biedronka").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(31L), openedInvoices.toList())
+    }
+
+    @Test
+    fun incomeRow_isNotClickable() {
+        accounts.operations = listOf(income(2, "2026-12-28", "Wypłata"))
+        openScreen()
+        composeRule.waitForText("Wypłata")
+
+        composeRule.onNodeWithText("Wypłata").assert(hasClickAction().not())
+    }
+
+    @Test
+    fun noOperations_saysSoOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { accounts.operationsGate = it }
+        accounts.operations = emptyList()
+        openScreen()
+        composeRule.onNodeWithText(NO_OPERATIONS).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(NO_OPERATIONS)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoOperations() {
+        accounts.operationsFailure = true
+        openScreen()
+
+        composeRule.waitForText("Operations failed")
+        composeRule.onNodeWithText(NO_OPERATIONS).assertDoesNotExist()
+    }
+
+    @Test
+    fun operations_doNotComeWithTheEmptyMessage() {
+        accounts.operations = listOf(outcome(1, "2026-12-28", null))
+        openScreen()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(NO_OPERATIONS).assertDoesNotExist()
+    }
+
+    private fun outcome(id: Long, date: String, name: String?, value: String = "1.00") =
+        AccountOperation(id, date, BigDecimal(value), ACCOUNT_ID, "OUTCOME", name)
+
+    private fun income(id: Long, date: String, name: String?, value: String = "1.00") =
+        AccountOperation(id, date, BigDecimal(value), ACCOUNT_ID, "INCOME", name)
+
+    private fun openScreen() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountDetailsScreen(
+                    viewModel = viewModel,
+                    accountId = ACCOUNT_ID,
+                    accountName = "Main",
+                    incomeSum = "0",
+                    outcomeSum = "0",
+                    failedIncomeTypeMessage = "Income types failed",
+                    failedOperationsMessage = "Operations failed",
+                    onOpenIncomeDetails = {},
+                    onOpenOutcomeDetails = {},
+                    onOpenOutcomeRegister = {},
+                    onOpenInvoiceDetails = { openedInvoices += it },
+                    logTag = "ClientFixesScreenTest",
+                    onTransferMoney = { _, _ -> null },
+                    onAddIncome = { _, _, _ -> null }
+                )
+            }
+        }
+        composeRule.waitUntil(TIMEOUT) { accounts.operationLoads > 0 }
+    }
+
+    private fun top(text: String) = composeRule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    /** Vertical centres close to each other, however the row is built. */
+    private fun assertSameRow(name: String, amount: String) {
+        fun centre(text: String) =
+            composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+        val limit = with(composeRule.density) { 32.dp.toPx() }
+        assertTrue("$name and $amount", abs(centre(name) - centre(amount)) < limit)
+    }
+
+    private companion object {
+        const val NO_OPERATIONS = "Brak operacji w tym miesiącu"
     }
 }
 
@@ -1012,10 +1215,19 @@ private class ClientFixesAccounts : AccountApiHelper {
         return if (failure) serverError() else Response.success(accounts)
     }
 
+    /** The operations of the account; null stands for one outcome of the asked account. */
+    @Volatile var operations: List<AccountOperation>? = null
+    @Volatile var operationsFailure = false
+
+    /** Holds the loads of operations until completed. */
+    @Volatile var operationsGate: CompletableDeferred<Unit>? = null
+
     override suspend fun getAccountOperations(accountId: Int): Response<List<AccountOperation>> {
         operationLoads += 1
+        operationsGate?.await()
+        if (operationsFailure) return serverError()
         return Response.success(
-            listOf(AccountOperation(1, "2026-01-15", BigDecimal("1.00"), accountId, "OUTCOME"))
+            operations ?: listOf(AccountOperation(1, "2026-01-15", BigDecimal("1.00"), accountId, "OUTCOME"))
         )
     }
 

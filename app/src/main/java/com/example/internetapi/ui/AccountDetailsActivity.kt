@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import java.util.Locale
+import androidx.compose.ui.graphics.Color
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
@@ -8,7 +10,6 @@ import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
@@ -310,6 +310,8 @@ internal fun AccountDetailsScreen(
         "$accountName - ${LocalDate.now().plusMonths(MonthSelector.month.toLong()).format(yyyymm)}"
     }
     val operations = operationsResource?.data ?: emptyList()
+    // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.
+    val operationsByDay = operations.groupBy { it.date }.toSortedMap(reverseOrder())
     val isLoading = operationsResource?.status == Status.LOADING ||
         incomeTypesResource?.status == Status.LOADING ||
         transferResource?.status == Status.LOADING ||
@@ -386,14 +388,22 @@ internal fun AccountDetailsScreen(
                     }
                 }
 
-                items(operations, key = { "${it.id}-${it.type}" }) { operation ->
-                    AccountOperationCard(
-                        operation = operation,
-                        onOpenInvoiceDetails = onOpenInvoiceDetails,
-                        onIncomeClick = {
-                            Log.i(logTag, "onClick: Not implemented")
-                        }
-                    )
+                if (operationsResource?.status == Status.SUCCESS && operations.isEmpty()) {
+                    item {
+                        Text(text = stringResource(id = R.string.operations_empty))
+                    }
+                }
+
+                operationsByDay.forEach { (date, ofDay) ->
+                    item(key = "day-$date") {
+                        Text(text = formatDay(date), style = MaterialTheme.typography.subtitle2)
+                    }
+                    items(ofDay, key = { "${it.id}-${it.type}" }) { operation ->
+                        AccountOperationCard(
+                            operation = operation,
+                            onOpenInvoiceDetails = onOpenInvoiceDetails
+                        )
+                    }
                 }
             }
 
@@ -613,23 +623,27 @@ private fun SumRow(
     }
 }
 
+private fun formatDay(date: String): String =
+    runCatching { LocalDate.parse(date).format(dayFormatter) }.getOrDefault(date)
+
+private val dayFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl", "PL"))
+
 @Composable
 private fun AccountOperationCard(
     operation: AccountOperation,
     onOpenInvoiceDetails: (Long) -> Unit,
-    onIncomeClick: () -> Unit,
 ) {
     val isOutcome = operation.type == "OUTCOME"
+    val fallbackName = stringResource(id = if (isOutcome) R.string.operation_outcome else R.string.operation_income)
+    val amountColor = when {
+        isOutcome -> MaterialTheme.colors.error
+        MaterialTheme.colors.isLight -> Color(0xFF2E7D32)
+        else -> Color(0xFF81C784)
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
-                if (isOutcome) {
-                    onOpenInvoiceDetails(operation.id)
-                } else {
-                    onIncomeClick()
-                }
-            },
+            .then(if (isOutcome) Modifier.clickable { onOpenInvoiceDetails(operation.id) } else Modifier),
         elevation = 3.dp
     ) {
         Row(
@@ -640,19 +654,14 @@ private fun AccountOperationCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = operation.date,
-                modifier = Modifier.weight(0.45f),
+                text = operation.name?.takeUnless { it.isBlank() } ?: fallbackName,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.body1
             )
             Text(
-                text = formatMoney(operation.value),
-                modifier = Modifier.weight(0.4f),
+                text = (if (isOutcome) "-" else "+") + formatMoney(operation.value.abs()),
+                color = amountColor,
                 style = MaterialTheme.typography.body1
-            )
-            Image(
-                painter = painterResource(id = if (isOutcome) R.drawable.outcome else R.drawable.income),
-                contentDescription = operation.type,
-                modifier = Modifier.weight(0.15f)
             )
         }
     }

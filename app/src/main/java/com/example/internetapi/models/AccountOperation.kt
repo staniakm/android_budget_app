@@ -7,5 +7,7 @@ data class AccountOperation(
     val date: String,
     val value: BigDecimal,
     val account: Int,
-    val type: String
+    val type: String,
+    /** Shop name or income description; missing on an older server. */
+    val name: String? = null
 )
