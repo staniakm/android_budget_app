@@ -706,3 +706,7 @@ Status: TESTING. The account list always shows the current month and resets the 
 ## TASK-36
 
 Status: TESTING. New account list and details layout, floating add button, sum headers that do not wrap with a large font; affected screen tests (79) pass and screens checked on the local API.
+
+## TASK-37
+
+Status: TESTING. Navy palette for Compose and XML themes; theme test and JVM tests pass, light and dark checked.

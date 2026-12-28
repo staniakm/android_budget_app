@@ -8,15 +8,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val LightColors = lightColors(
-    primary = Color(0xFF6200EE),
-    primaryVariant = Color(0xFF3700B3),
-    secondary = Color(0xFF03DAC5)
+    primary = Color(0xFF1F3A5F),
+    primaryVariant = Color(0xFF142944),
+    secondary = Color(0xFF00796B),
+    onSecondary = Color.White
 )
 
 private val DarkColors = darkColors(
-    primary = Color(0xFFBB86FC),
-    primaryVariant = Color(0xFF3700B3),
-    secondary = Color(0xFF03DAC5)
+    primary = Color(0xFF90CAF9),
+    primaryVariant = Color(0xFF142944),
+    secondary = Color(0xFF80CBC4)
 )
 
 @Composable
