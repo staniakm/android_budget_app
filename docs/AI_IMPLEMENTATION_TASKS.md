@@ -620,7 +620,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## BUG-03: Stale account data and duplicate requests (P1)
 
-**Status:** TESTING
+**Status:** DONE
 
 - Root cause: the account edit result was kept in an override map which was never cleared; account detail sums came only from Intent extras; the first `ON_RESUME` reloaded data which was already loading.
 - [x] Tests written first by an independent author (`ClientFixesScreenTest`), then the fix.
@@ -632,7 +632,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## TASK-31: Reduce redundant client work (P2)
 
-**Status:** TESTING
+**Status:** DONE
 
 - [x] Budget recalculation shows the `PUT budget/recalculate` response without a second load, and is not sent again after recreation or while pending.
 - [x] HTTP logging is `BASIC`; the unused Conscrypt dependency is removed.
@@ -642,7 +642,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## BUG-04 / BUG-05: Server address after restart, transfer target (P1)
 
-**Status:** TESTING
+**Status:** DONE
 
 - [x] The stored server address is applied in `BaseApplication`, so a restored screen uses it (checked by killing the process on the emulator).
 - [x] The transfer dialog never offers the source account, the whole target field opens the list, and it uses the loaded accounts.
@@ -654,7 +654,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## TASK-32: Polish texts, money format, dark theme (P2)
 
-**Status:** TESTING
+**Status:** DONE
 
 - [x] All UI texts are Polish; money is shown as `28 516,15 zł` (`formatMoney`); input fields keep the dot format.
 - [x] All screens use `InternetApiTheme`, which follows the system dark mode.
@@ -664,7 +664,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## TASK-33: Readable account operations list (P2)
 
-**Status:** TESTING
+**Status:** DONE
 
 - [x] The list asks for the selected month, is grouped by day and shows the name and a signed, coloured amount.
 - [x] Tests written first; 34 affected tests passed; checked on the local test API.
@@ -674,7 +674,7 @@ Manage treasury bonds through the `/api/bonds` endpoints of homeBudgetKotlinApi.
 
 ## TASK-34: Menu summary, month switcher, compact investment cards (P2)
 
-**Status:** TESTING
+**Status:** DONE
 
 - [x] The menu shows tiles with the total balance and the spending of the selected month.
 - [x] The month switcher uses arrows and the month name; the next arrow is disabled on the current month.
@@ -701,60 +701,60 @@ Note: TASK-03 and TASK-05 can be moved depending on stabilization/testing priori
 
 ## TASK-35 Move the month switcher to account details
 
-Status: TESTING. The account list always shows the current month and resets the global month; account details has the month switcher.
+Status: DONE. The account list always shows the current month and resets the global month; account details has the month switcher.
 
 ## TASK-36
 
-Status: TESTING. New account list and details layout, floating add button, sum headers that do not wrap with a large font; affected screen tests (79) pass and screens checked on the local API.
+Status: DONE. New account list and details layout, floating add button, sum headers that do not wrap with a large font; affected screen tests (79) pass and screens checked on the local API.
 
 ## TASK-37
 
-Status: TESTING. Navy palette for Compose and XML themes; theme test and JVM tests pass, light and dark checked.
+Status: DONE. Navy palette for Compose and XML themes; theme test and JVM tests pass, light and dark checked.
 
 ## TASK-38
 
-Status: TESTING. Menu and operation icons, Polish decimal comma in percentages; JVM tests and 204 affected screen tests pass (2 bond tests failed with an enlarged system font and pass at the default size).
+Status: DONE. Menu and operation icons, Polish decimal comma in percentages; JVM tests and 204 affected screen tests pass (2 bond tests failed with an enlarged system font and pass at the default size).
 
 ## TASK-39
 
-Status: TESTING. Date field with a calendar dialog, empty amount fields with zl, decimal comma in account edit; affected screen tests (57) pass (one failed once on window focus and passed on rerun).
+Status: DONE. Date field with a calendar dialog, empty amount fields with zl, decimal comma in account edit; affected screen tests (57) pass (one failed once on window focus and passed on rerun).
 
 ## TASK-40
 
-Status: TESTING. Income and expense lists grouped by day with one-line rows; expense actions in a menu; affected screen tests (64) pass.
+Status: DONE. Income and expense lists grouped by day with one-line rows; expense actions in a menu; affected screen tests (64) pass.
 
 ## TASK-41
 
-Status: TESTING. Receipt header with shop, date and total; account name on the app bar; smaller month switcher; affected screen tests (96) pass, screens checked on the local API.
+Status: DONE. Receipt header with shop, date and total; account name on the app bar; smaller month switcher; affected screen tests (96) pass, screens checked on the local API.
 
 ## TASK-42
 
-Status: TESTING. Donut chart with total and a legend, normal action bar; JVM and 9 chart screen tests pass, checked on the local API.
+Status: DONE. Donut chart with total and a legend, normal action bar; JVM and 9 chart screen tests pass, checked on the local API.
 
 ## TASK-43
 
-Status: TESTING. Budget summary card and clearer category cards; JVM and 19 budget screen tests pass, checked on the local API.
+Status: DONE. Budget summary card and clearer category cards; JVM and 19 budget screen tests pass, checked on the local API.
 
 ## TASK-44
 
-Status: TESTING. Categories and media screens match the account screens; JVM and 18 category/media tests pass, checked on the local API.
+Status: DONE. Categories and media screens match the account screens; JVM and 18 category/media tests pass, checked on the local API.
 
 ## TASK-45
 
-Status: TESTING. Budget edit and new expense screens use the receipt layout; JVM and 24 affected screen tests pass.
+Status: DONE. Budget edit and new expense screens use the receipt layout; JVM and 24 affected screen tests pass.
 
 ## TASK-46
 
-Status: TESTING. Account, category and media name as app bar title; icon add buttons and Polish dates on deposits and bonds; JVM and 167 affected screen tests pass.
+Status: DONE. Account, category and media name as app bar title; icon add buttons and Polish dates on deposits and bonds; JVM and 167 affected screen tests pass.
 
 ## TASK-47
 
-Status: TESTING. Changing a product category is sent to the server; the unavailable month expenses option is removed. JVM and 16 category screen tests pass; a real change was not run on the local API.
+Status: DONE. Changing a product category is sent to the server; the unavailable month expenses option is removed. JVM and 16 category screen tests pass; a real change was not run on the local API.
 
 ## TASK-48
 
-Status: TESTING. Chosen dates in deposit and bond forms are shown in Polish; JVM and 166 deposit/bond screen tests pass.
+Status: DONE. Chosen dates in deposit and bond forms are shown in Polish; JVM and 166 deposit/bond screen tests pass.
 
 ## TASK-49
 
-Status: TESTING. The change-category dialog lists all categories (GET category/all), falling back to the used ones on an older server; JVM and category screen tests pass. Backend endpoint is on the local API only.
+Status: DONE. The change-category dialog lists all categories (GET category/all), falling back to the used ones on an older server; JVM and category screen tests pass. Backend endpoint is on the local API only.
