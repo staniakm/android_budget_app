@@ -149,8 +149,8 @@ class BondScreenTest {
         assertTrue("$summary not in $texts", summary in texts)
         assertRow(texts, R.string.deposit_account, "Main")
         assertRow(texts, R.string.bond_purchase_price, money("99.90"))
-        assertRow(texts, R.string.bond_purchase_date, purchase.toString())
-        assertRow(texts, R.string.bond_maturity_date, end.toString())
+        assertRow(texts, R.string.bond_purchase_date, polishDate(purchase))
+        assertRow(texts, R.string.bond_maturity_date, polishDate(end))
         assertRow(texts, R.string.bond_current_rate, percent("5.75"))
         assertRow(texts, R.string.bond_margin, percent("1.5"))
         assertRow(texts, R.string.bond_fee, money("3.00"))
@@ -310,6 +310,15 @@ class BondScreenTest {
         assertFalse("Label is cut off at ${label.size.width} px", label.hasVisualOverflow)
     }
 
+    @Test
+    fun addButton_isAnIcon() {
+        openScreen()
+        waitFor(hasText(text(R.string.bonds_empty)))
+
+        composeRule.onNodeWithContentDescription("Dodaj").assertIsDisplayed()
+        composeRule.onNodeWithText("+", useUnmergedTree = true).assertDoesNotExist()
+    }
+
     // Collapsed cards
 
     @Test
@@ -322,7 +331,7 @@ class BondScreenTest {
         val texts = collapsedTexts(ROR_SERIES)
         val summary = context.getString(R.string.bond_summary, 3, money("300.00"))
         assertTrue("$summary not in $texts", summary in texts)
-        assertRow(texts, R.string.bond_maturity_date, bond.maturityDate)
+        assertRow(texts, R.string.bond_maturity_date, day(bond.maturityDate))
         assertRow(texts, R.string.bond_current_value, money("304.00"))
         assertTrue("$texts", SHOW_DETAILS in texts)
         assertFalse("$texts", HIDE_DETAILS in texts)
@@ -515,7 +524,7 @@ class BondScreenTest {
         composeRule.onNode(inRatesForm(context.getString(R.string.bond_rates_title, ROR_SERIES))).assertExists()
         composeRule.onNode(inRatesForm(text(R.string.bond_rates_hint))).assertExists()
         rorBond().periods.take(4).forEach {
-            val label = context.getString(R.string.bond_rate_period, it.number, it.startDate)
+            val label = context.getString(R.string.bond_rate_period, it.number, day(it.startDate))
             composeRule.onNode(hasTestTag(BondTestTags.rateField(it.number)) and hasText(label)).assertExists()
         }
         assertEquals(listOf("4", "4,1", "", ""), (1..4).map { rateText(it) })
@@ -694,7 +703,7 @@ class BondScreenTest {
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.onNode(hasScrollToNodeAction()).assertDoesNotExist()
         composeRule.onNodeWithText(ROR_SERIES).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertDoesNotExist()
     }
 
     @Test
@@ -903,7 +912,7 @@ class BondScreenTest {
     @Test
     fun success_closesFormAndReloadsBondsAndAccounts() {
         openForm()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertDoesNotExist()
         fillForm()
         val bondLoads = bonds.loads
         val accountLoads = accounts.loads
@@ -1066,17 +1075,17 @@ class BondScreenTest {
         composeRule.onNode(hasTestTag(BondTestTags.ClosedTab) and hasText(text(R.string.bonds_tab_closed)))
             .assertExists()
         composeRule.onNodeWithText("OTS0909").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertIsDisplayed()
 
         showClosed()
         waitFor(hasText("OTS0909"))
         composeRule.onNodeWithTag(BondTestTags.ClosedTab).assertIsSelected()
         composeRule.onNodeWithText("OTS0101").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertDoesNotExist()
 
         composeRule.onNodeWithTag(BondTestTags.ActiveTab).performClick()
         waitFor(hasText("OTS0101"))
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertIsDisplayed()
     }
 
     @Test
@@ -1106,8 +1115,8 @@ class BondScreenTest {
         assertTrue(context.getString(R.string.bond_summary, 4, money("400.00")) in texts)
         assertRow(texts, R.string.deposit_account, "Main")
         assertRow(texts, R.string.bond_purchase_price, money("99.90"))
-        assertRow(texts, R.string.bond_purchase_date, closed.purchaseDate)
-        assertRow(texts, R.string.bond_redeemed_on, closed.redemptionDate)
+        assertRow(texts, R.string.bond_purchase_date, day(closed.purchaseDate))
+        assertRow(texts, R.string.bond_redeemed_on, day(closed.redemptionDate))
         assertRow(texts, R.string.bond_redemption_price, money("99.50"))
         assertRow(texts, R.string.bond_payout, money("398.00"))
         assertRow(texts, R.string.deposit_net_interest, money("-1.60"))
@@ -1237,7 +1246,7 @@ class BondScreenTest {
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.onNode(hasScrollToNodeAction()).assertDoesNotExist()
         composeRule.onNodeWithTag(BondTestTags.ActiveTab).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertDoesNotExist()
     }
 
     @Test
@@ -1309,7 +1318,7 @@ class BondScreenTest {
         val paymentDate = today.minusDays(7)
         openRedeem(paidBond(paymentDate))
 
-        waitFor(inRedeemForm(context.getString(R.string.bond_redeem_interest_hint, paymentDate.toString())))
+        waitFor(inRedeemForm(context.getString(R.string.bond_redeem_interest_hint, polishDate(paymentDate))))
     }
 
     /** Money which arrived on the payment day already contains the interest. */
@@ -1317,7 +1326,7 @@ class BondScreenTest {
     fun redeemHint_followsTheChosenDate() {
         val paymentDate = today.minusDays(3)
         openRedeem(paidBond(paymentDate))
-        val hint = context.getString(R.string.bond_redeem_interest_hint, paymentDate.toString())
+        val hint = context.getString(R.string.bond_redeem_interest_hint, polishDate(paymentDate))
         waitFor(inRedeemForm(hint))
 
         pickRedemptionDate(paymentDate)
@@ -1330,7 +1339,7 @@ class BondScreenTest {
         val paymentDate = today.minusDays(8)
         openRedeem(paidBond(paymentDate))
 
-        composeRule.onNodeWithText(context.getString(R.string.bond_redeem_interest_hint, paymentDate.toString()))
+        composeRule.onNodeWithText(context.getString(R.string.bond_redeem_interest_hint, polishDate(paymentDate)))
             .assertDoesNotExist()
     }
 
@@ -1339,7 +1348,7 @@ class BondScreenTest {
         val paymentDate = today.minusDays(3)
         openRedeem(paidBond(paymentDate, recordedDate = today.minusDays(2)))
 
-        composeRule.onNodeWithText(context.getString(R.string.bond_redeem_interest_hint, paymentDate.toString()))
+        composeRule.onNodeWithText(context.getString(R.string.bond_redeem_interest_hint, polishDate(paymentDate)))
             .assertDoesNotExist()
     }
 
@@ -1733,7 +1742,7 @@ class BondScreenTest {
         )
         openList("OTS0101")
 
-        assertRow(cardTexts("OTS0101"), R.string.bond_maturity_payment_date, paymentDate)
+        assertRow(cardTexts("OTS0101"), R.string.bond_maturity_payment_date, day(paymentDate))
         assertAbsent(cardTexts("OTS0202"), R.string.bond_maturity_payment_date)
         assertAbsent(cardTexts("OTS0303"), R.string.bond_maturity_payment_date)
     }
@@ -2570,7 +2579,7 @@ class BondScreenTest {
 
     /** A snackbar may cover the add button, so it is not tapped. */
     private fun reopenForm() {
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add))
+        composeRule.onNodeWithContentDescription(text(R.string.add_action))
             .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasTestTag(BondTestTags.Form))
     }
@@ -2688,7 +2697,7 @@ class BondScreenTest {
     private fun payoutLabel(number: Int) = context.getString(
         R.string.bond_payout_period,
         number,
-        today.minusMonths(3L - number).toString()
+        polishDate(today.minusMonths(3L - number))
     )
 
     private fun payoutDetails(gross: String, tax: String) =
@@ -2699,7 +2708,7 @@ class BondScreenTest {
     private fun assertFormClosedWithoutSending() {
         waitFor(hasText(text(R.string.bonds_empty)))
         composeRule.onNodeWithTag(BondTestTags.Form).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).assertIsDisplayed()
         assertEquals(0, bonds.createCalls.size)
     }
 
@@ -2804,7 +2813,7 @@ class BondScreenTest {
 
     private fun showForm() {
         waitFor(hasText(text(R.string.bonds_empty)))
-        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).performClick()
         waitFor(hasTestTag(BondTestTags.Form))
     }
 
@@ -3089,6 +3098,9 @@ class BondScreenTest {
     private fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private fun text(id: Int) = context.getString(id)
+
+    /** A date of the server, as the screen shows it. */
+    private fun day(date: String) = polishDate(LocalDate.parse(date))
 
     private fun money(value: String) = formatMoney(BigDecimal(value))
 

@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -252,7 +255,10 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                     },
                     modifier = Modifier.semantics { contentDescription = addLabel }
                 ) {
-                    Text(text = "+")
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(id = R.string.add_action)
+                    )
                 }
             }
         }
@@ -359,13 +365,13 @@ private fun ActiveDepositCard(
     InvestmentCard {
         DepositHeader(deposit.name, accountName.takeIf { expanded }, deposit.amount, deposit.annualRate)
         if (!expanded) {
-            LabelValue(R.string.deposit_end_date, deposit.endDate)
+            LabelValue(R.string.deposit_end_date, formatDay(deposit.endDate))
             LabelValue(R.string.deposit_net_at_maturity, deposit.atMaturity.netInterest.asMoney(), bold = true)
         }
         DetailsToggle(expanded, onToggleDetails)
         if (!expanded) return@InvestmentCard
-        LabelValue(R.string.deposit_start_date, deposit.startDate)
-        LabelValue(R.string.deposit_end_date, deposit.endDate)
+        LabelValue(R.string.deposit_start_date, formatDay(deposit.startDate))
+        LabelValue(R.string.deposit_end_date, formatDay(deposit.endDate))
         LabelValue(R.string.deposit_accrued, deposit.accruedInterest.asMoney())
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -420,9 +426,9 @@ private fun ProfitColumn(
 private fun ClosedDepositCard(deposit: ClosedDeposit, accountName: String) {
     InvestmentCard {
         DepositHeader(deposit.name, accountName, deposit.amount, deposit.annualRate)
-        LabelValue(R.string.deposit_start_date, deposit.startDate)
-        LabelValue(R.string.deposit_end_date, deposit.endDate)
-        LabelValue(R.string.deposit_closed_date, deposit.closedDate)
+        LabelValue(R.string.deposit_start_date, formatDay(deposit.startDate))
+        LabelValue(R.string.deposit_end_date, formatDay(deposit.endDate))
+        LabelValue(R.string.deposit_closed_date, formatDay(deposit.closedDate))
         LabelValue(R.string.deposit_gross_interest, deposit.grossInterest.asMoney())
         LabelValue(R.string.deposit_tax, deposit.tax.asMoney())
         LabelValue(R.string.deposit_net_interest, deposit.netInterest.asMoney(), bold = true)

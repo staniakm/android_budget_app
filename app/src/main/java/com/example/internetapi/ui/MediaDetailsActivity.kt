@@ -78,7 +78,7 @@ class MediaDetailsActivity : AppCompatActivity() {
         val mediaTypeId = extra?.getInt("mediaId") ?: -1
         val name = extra?.getString("name")
 
-        supportActionBar?.subtitle = name
+        name?.takeIf { it.isNotBlank() }?.let { setTitle(it) }
 
         setContent {
             InternetApiTheme {

@@ -67,7 +67,7 @@ class CategoryDetailsActivity : AppCompatActivity() {
         val categoryId = intent.extras?.getInt("categoryId") ?: -1
         val categoryName = intent.extras?.getString("name")
 
-        supportActionBar?.subtitle = categoryName
+        categoryName?.takeIf { it.isNotBlank() }?.let { setTitle(it) }
 
         setContent {
             InternetApiTheme {

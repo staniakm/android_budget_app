@@ -72,7 +72,7 @@ class AccountOutcomeDetails : AppCompatActivity() {
         val name = extras?.getString("name", "") ?: ""
         val outcome = extras?.getString("outcome", "0.0") ?: "0.0"
         val accountId = extras?.getInt("accountId") ?: -1
-        supportActionBar?.subtitle = name
+        name?.takeIf { it.isNotBlank() }?.let { setTitle(it) }
 
         setContent {
             InternetApiTheme {

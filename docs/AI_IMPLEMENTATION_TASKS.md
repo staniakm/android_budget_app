@@ -742,3 +742,7 @@ Status: TESTING. Categories and media screens match the account screens; JVM and
 ## TASK-45
 
 Status: TESTING. Budget edit and new expense screens use the receipt layout; JVM and 24 affected screen tests pass.
+
+## TASK-46
+
+Status: TESTING. Account, category and media name as app bar title; icon add buttons and Polish dates on deposits and bonds; JVM and 167 affected screen tests pass.

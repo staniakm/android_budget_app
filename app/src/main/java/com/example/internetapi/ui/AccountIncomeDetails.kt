@@ -50,7 +50,7 @@ class AccountIncomeDetails : AppCompatActivity() {
         val incomeSum = extra?.getString("income", "0.0") ?: "0.0"
         val name = extra?.getString("name", "") ?: ""
         val accountId = extra?.getInt("accountId") ?: -1
-        supportActionBar?.subtitle = name
+        name?.takeIf { it.isNotBlank() }?.let { setTitle(it) }
 
         setContent {
             InternetApiTheme {

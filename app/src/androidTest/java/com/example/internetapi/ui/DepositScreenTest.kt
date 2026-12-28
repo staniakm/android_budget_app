@@ -122,6 +122,31 @@ class DepositScreenTest {
     }
 
     @Test
+    fun addButton_isAnIcon() {
+        composeRule.onNodeWithContentDescription("Dodaj").assertIsDisplayed()
+        composeRule.onNodeWithText("+", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun activeCard_showsItsDatesInPolish() {
+        listOf("1 grudnia 2026", "1 marca 2027").forEach {
+            composeRule.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("2027-03-01").assertDoesNotExist()
+    }
+
+    @Test
+    fun closedCard_showsItsDatesInPolish() {
+        composeRule.onNodeWithText(text(R.string.deposits_closed)).performClick()
+        waitForText("Lokata B")
+
+        listOf("1 stycznia 2026", "1 czerwca 2026", "10 lutego 2026").forEach {
+            composeRule.onNodeWithText(it).assertExists()
+        }
+        composeRule.onNodeWithText("2026-02-10").assertDoesNotExist()
+    }
+
+    @Test
     fun autoRenewSwitch_updatesDeposit() {
         composeRule.onNodeWithTag(DepositTestTags.AutoRenew).performScrollTo().assertIsOff().performClick()
 
@@ -164,7 +189,7 @@ class DepositScreenTest {
 
     @Test
     fun create_validatesThenSendsRequestAndReloadsBalances() {
-        composeRule.onNodeWithContentDescription(text(R.string.deposit_add)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).performClick()
         composeRule.onNodeWithText(text(R.string.save)).performScrollTo().performClick()
         waitForText(text(R.string.error_deposit_name))
         assertNull(deposits.created)
@@ -340,7 +365,7 @@ class DepositScreenTest {
     }
 
     private fun openFilledForm(account: String = "Main") {
-        composeRule.onNodeWithContentDescription(text(R.string.deposit_add)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.add_action)).performClick()
         fillForm(account)
     }
 
@@ -632,7 +657,7 @@ class DepositScreenCardsTest {
         "Lokata A",
         context.getString(R.string.deposit_summary, money(amount), formatPercent(BigDecimal("5.25"))),
         context.getString(R.string.deposit_end_date),
-        "2027-03-01",
+        "1 marca 2027",
         money("104.85")
     )
 
@@ -829,7 +854,7 @@ class DepositScreenRequestKeyTest {
 
     /** A snackbar may cover the buttons, so they are not tapped. */
     private fun openFilledForm() {
-        composeRule.onNodeWithContentDescription(text(R.string.deposit_add))
+        composeRule.onNodeWithContentDescription(text(R.string.add_action))
             .performSemanticsAction(SemanticsActions.OnClick)
         waitForForm()
         type(R.string.deposit_name, "Nowa")

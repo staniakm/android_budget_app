@@ -1,5 +1,8 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -375,7 +378,10 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                     },
                     modifier = Modifier.semantics { contentDescription = addLabel }
                 ) {
-                    Text(text = "+")
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(id = R.string.add_action)
+                    )
                 }
             }
         }
@@ -523,7 +529,7 @@ private fun BondCard(
         Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
         if (!expanded) {
-            LabelValue(R.string.bond_maturity_date, bond.maturityDate)
+            LabelValue(R.string.bond_maturity_date, formatDay(bond.maturityDate))
             MissingRatesWarning(bond)
             if (bond.currentPeriod(LocalDate.now()) == null) Text(text = stringResource(id = R.string.bond_matured))
             CurrentValueRow(bond.valuation)
@@ -536,10 +542,10 @@ private fun BondCard(
         }
         LabelValue(R.string.deposit_account, accountName)
         LabelValue(R.string.bond_purchase_price, bond.purchasePrice.asMoney())
-        LabelValue(R.string.bond_purchase_date, bond.purchaseDate)
-        LabelValue(R.string.bond_maturity_date, bond.maturityDate)
+        LabelValue(R.string.bond_purchase_date, formatDay(bond.purchaseDate))
+        LabelValue(R.string.bond_maturity_date, formatDay(bond.maturityDate))
         bond.maturityPaymentDate?.takeIf { it != bond.maturityDate }?.let {
-            LabelValue(R.string.bond_maturity_payment_date, it)
+            LabelValue(R.string.bond_maturity_payment_date, formatDay(it))
         }
         MissingRatesWarning(bond)
         LabelValue(R.string.bond_current_rate, currentRate(bond))
@@ -617,8 +623,8 @@ private fun ClosedBondCard(
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
         LabelValue(R.string.deposit_account, accountName)
         LabelValue(R.string.bond_purchase_price, bond.purchasePrice.asMoney())
-        LabelValue(R.string.bond_purchase_date, bond.purchaseDate)
-        LabelValue(R.string.bond_redeemed_on, bond.redemptionDate)
+        LabelValue(R.string.bond_purchase_date, formatDay(bond.purchaseDate))
+        LabelValue(R.string.bond_redeemed_on, formatDay(bond.redemptionDate))
         if (bond.price == null) {
             Text(text = stringResource(id = R.string.bond_redeemed_at_maturity))
         }
@@ -648,7 +654,7 @@ private fun PayoutRows(periods: List<BondPeriod>, expanded: Boolean, onToggle: (
     if (!expanded) return
     settled.forEach { (number, settlement) ->
         LabelValue(
-            label = stringResource(id = R.string.bond_payout_period, number, settlement.date),
+            label = stringResource(id = R.string.bond_payout_period, number, formatDay(settlement.date)),
             value = settlement.netInterest.asMoney()
         )
         Text(
@@ -827,7 +833,7 @@ private fun RatesFormContent(
             Text(text = stringResource(id = R.string.bond_rates_hint), style = MaterialTheme.typography.caption)
             bond.editablePeriods.forEach { period ->
                 DecimalField(
-                    label = stringResource(id = R.string.bond_rate_period, period.number, period.startDate),
+                    label = stringResource(id = R.string.bond_rate_period, period.number, formatDay(period.startDate)),
                     value = texts[period.number] ?: savedRateText(period),
                     enabled = enabled,
                     modifier = Modifier.testTag(BondTestTags.rateField(period.number))
@@ -939,7 +945,7 @@ private fun RedeemFormContent(
                 ?.let { LabelValue(R.string.bond_redeem_amount, it.asMoney(), bold = true) }
             interestPaidSeparately(bond, redemptionDate ?: today)?.paymentDate?.let {
                 Text(
-                    text = stringResource(id = R.string.bond_redeem_interest_hint, it),
+                    text = stringResource(id = R.string.bond_redeem_interest_hint, formatDay(it)),
                     style = MaterialTheme.typography.caption
                 )
             }
