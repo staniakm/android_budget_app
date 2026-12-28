@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.R
-import com.example.internetapi.models.AccountIncome
 import com.example.internetapi.models.Status
 import com.example.internetapi.ui.viewModel.AccountViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -79,7 +77,7 @@ private object AccountIncomeDetailsDefaults {
 }
 
 @Composable
-private fun AccountIncomeDetailsScreen(
+internal fun AccountIncomeDetailsScreen(
     viewModel: AccountViewModel,
     accountId: Int,
     name: String,
@@ -148,8 +146,12 @@ private fun AccountIncomeDetailsScreen(
                     }
                 }
 
-                items(items, key = { it.id }) { income ->
-                    AccountIncomeCard(income = income)
+                // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.
+                items.groupBy { it.date }.toSortedMap(reverseOrder()).forEach { (date, ofDay) ->
+                    item(key = "day-$date") { DayHeader(date) }
+                    items(ofDay, key = { it.id }) { income ->
+                        EntryRow(name = income.description, amount = formatMoney(income.income))
+                    }
                 }
             }
 
@@ -160,37 +162,6 @@ private fun AccountIncomeDetailsScreen(
                 ) {
                     CircularProgressIndicator()
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountIncomeCard(income: AccountIncome) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AccountIncomeDetailsDefaults.CardPadding.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = income.description,
-                style = MaterialTheme.typography.h6,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = income.date,
-                    modifier = Modifier.weight(0.6f),
-                    style = MaterialTheme.typography.body1
-                )
-                Text(
-                    text = formatMoney(income.income),
-                    modifier = Modifier.weight(0.4f),
-                    style = MaterialTheme.typography.body1,
-                    fontWeight = FontWeight.Medium
-                )
             }
         }
     }

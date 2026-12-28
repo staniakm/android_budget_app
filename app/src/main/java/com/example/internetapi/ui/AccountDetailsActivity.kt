@@ -440,7 +440,7 @@ internal fun AccountDetailsScreen(
 
                     operationsByDay.forEach { (date, ofDay) ->
                         item(key = "day-$date") {
-                            Text(text = formatDay(date), style = MaterialTheme.typography.subtitle2)
+                            DayHeader(date)
                         }
                         items(ofDay, key = { "${it.id}-${it.type}" }) { operation ->
                             AccountOperationCard(
@@ -666,35 +666,18 @@ private fun AccountOperationCard(
     val isOutcome = operation.type == "OUTCOME"
     val fallbackName = stringResource(id = if (isOutcome) R.string.operation_outcome else R.string.operation_income)
     val amountColor = if (isOutcome) outcomeColor() else incomeColor()
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (isOutcome) Modifier.clickable { onOpenInvoiceDetails(operation.id) } else Modifier),
-        elevation = 3.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Decorative, the sign of the amount says the same.
+    EntryRow(
+        name = operation.name?.takeUnless { it.isBlank() } ?: fallbackName,
+        amount = (if (isOutcome) "-" else "+") + formatMoney(operation.value.abs()),
+        modifier = if (isOutcome) Modifier.clickable { onOpenInvoiceDetails(operation.id) } else Modifier,
+        amountColor = amountColor,
+        // Decorative, the sign of the amount says the same.
+        leading = {
             Icon(
                 imageVector = if (isOutcome) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
                 tint = amountColor
             )
-            Text(
-                text = operation.name?.takeUnless { it.isBlank() } ?: fallbackName,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.body1
-            )
-            Text(
-                text = (if (isOutcome) "-" else "+") + formatMoney(operation.value.abs()),
-                color = amountColor,
-                style = MaterialTheme.typography.body1
-            )
         }
-    }
+    )
 }

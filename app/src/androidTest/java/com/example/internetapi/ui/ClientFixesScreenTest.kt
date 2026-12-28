@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.longClick
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.Espresso.onView
@@ -96,6 +98,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 private const val TIMEOUT = 5_000L
 private const val ACCOUNT_ID = 2
 private const val ACTIONS = "Dodaj"
+private const val MORE = "Więcej"
 
 /** Opens the menu of the floating button of the account details and picks one action. */
 private fun ComposeContentTestRule.chooseAction(label: String) {
@@ -886,6 +889,15 @@ class ClientFixesInvoiceAccountDialogTest {
         composeRule.waitUntil(TIMEOUT) { dialogShows("Main") }
     }
 
+    @Test
+    fun dialog_showsTheNameAndPriceOfTheInvoiceInsteadOfItsNumber() {
+        openDialog()
+
+        composeRule.onNode(inDialog("Groceries")).assertIsDisplayed()
+        composeRule.onNode(inDialog(money("12.00"))).assertIsDisplayed()
+        composeRule.onNode(inDialog("31")).assertDoesNotExist()
+    }
+
     private fun account(id: Int, name: String) =
         Account(id, name, BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO)
 
@@ -912,6 +924,7 @@ class ClientFixesInvoiceAccountDialogTest {
             }
         }
         composeRule.waitForText("Groceries")
+        composeRule.onNodeWithContentDescription(MORE).performClick()
         composeRule.onNodeWithText(context.getString(R.string.change_account)).performClick()
         composeRule.waitForDialog(context.getString(R.string.dialog_title_change_account_invoice))
     }
@@ -1682,6 +1695,260 @@ class ClientFixesDialogFieldsTest {
     }
 }
 
+/** The entries of one day follow its header; the days go from the newest one. */
+private fun ComposeContentTestRule.assertFromTop(vararg texts: String) {
+    val tops = texts.map {
+        assertEquals(it, 1, onAllNodesWithText(it).fetchSemanticsNodes().size)
+        onNodeWithText(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+    }
+    assertEquals("${texts.toList()} at $tops", tops.sorted(), tops)
+}
+
+/** Name and amount are separate texts at the same height. */
+private fun ComposeContentTestRule.assertRow(name: String, amount: String) {
+    fun centre(text: String) = onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+    val limit = with(density) { 24.dp.toPx() }
+    assertTrue("$name and $amount", abs(centre(name) - centre(amount)) < limit)
+}
+
+/** The income list of an account, on a fake API helper. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesIncomeListTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun useAnotherLocale() {
+        Locale.setDefault(Locale.US)
+        accounts.incomes = listOf(
+            income(1, "2026-11-30", "Refund", "5.50"),
+            income(2, "2026-12-28", "Salary", "1000.00"),
+            income(3, "2026-12-28", "Bonus", "200.25")
+        )
+    }
+
+    @After
+    fun restoreLocale() {
+        Locale.setDefault(defaultLocale)
+    }
+
+    @Test
+    fun nameAndSumStayAtTheTop() {
+        openScreen()
+
+        composeRule.assertFromTop("Main", context.getString(R.string.income), "sum of incomes", "28 grudnia 2026")
+    }
+
+    @Test
+    fun incomes_areGroupedByDayNewestFirst() {
+        openScreen()
+
+        composeRule.assertFromTop("28 grudnia 2026", "Salary", "Bonus", "30 listopada 2026", "Refund")
+    }
+
+    @Test
+    fun rows_showNameAndUnsignedAmountWithoutADate() {
+        openScreen()
+
+        composeRule.assertRow("Salary", money("1000.00"))
+        composeRule.assertRow("Bonus", money("200.25"))
+        composeRule.assertRow("Refund", money("5.50"))
+        composeRule.onNodeWithText("2026-12-28", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("2026-11-30", substring = true).assertDoesNotExist()
+    }
+
+    private fun income(id: Long, date: String, description: String, value: String) =
+        AccountIncome(id, "Main", BigDecimal(value), date, description)
+
+    private fun openScreen() {
+        val viewModel = AccountViewModel(AccountRepository(accounts))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountIncomeDetailsScreen(
+                    viewModel = viewModel,
+                    accountId = ACCOUNT_ID,
+                    name = "Main",
+                    incomeSum = "sum of incomes",
+                    failedMessage = "Incomes failed"
+                )
+            }
+        }
+        composeRule.waitForText("Salary")
+    }
+}
+
+/** The expense list of an account, on fake API helpers. */
+@RunWith(AndroidJUnit4::class)
+class ClientFixesOutcomeListTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val accounts = ClientFixesAccounts()
+    private val invoices = ClientFixesInvoices()
+    private val opened = CopyOnWriteArrayList<Long>()
+    private val defaultLocale = Locale.getDefault()
+
+    @Before
+    fun useAnotherLocale() {
+        Locale.setDefault(Locale.US)
+        AccountHolder.accounts = mutableListOf()
+        accounts.accounts = listOf(Account(ACCOUNT_ID, "Main", BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO))
+    }
+
+    @After
+    fun restoreGlobals() {
+        Locale.setDefault(defaultLocale)
+        AccountHolder.accounts = mutableListOf()
+    }
+
+    @Test
+    fun nameAndSumStayAtTheTop() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"))
+
+        composeRule.assertFromTop("Main", context.getString(R.string.outcome), "sum of expenses", "28 grudnia 2026")
+    }
+
+    @Test
+    fun expenses_areGroupedByDayNewestFirst() {
+        openScreen(
+            invoice(1, "2026-11-30", "Fuel"),
+            invoice(2, "2026-12-28", "Groceries"),
+            invoice(3, "2026-12-28", "Pharmacy")
+        )
+
+        composeRule.assertFromTop("28 grudnia 2026", "Groceries", "Pharmacy", "30 listopada 2026", "Fuel")
+    }
+
+    @Test
+    fun rows_showNameAndUnsignedAmountWithoutADate() {
+        openScreen(invoice(1, "2026-12-28", "Groceries", "12.30"))
+
+        composeRule.assertRow("Groceries", money("12.30"))
+        composeRule.onNodeWithText("2026-12-28", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun rows_offerTheirActionsOnlyInTheMenu() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"))
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.content_desc_delete_invoice))
+            .assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.change_account)).assertDoesNotExist()
+        composeRule.onNodeWithText(DELETE).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(MORE).assertHasClickAction().performClick()
+
+        listOf(DELETE, context.getString(R.string.change_account)).forEach {
+            composeRule.onNode(hasText(it) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        }
+        assertEquals(emptyList<Long>(), opened.toList())
+    }
+
+    @Test
+    fun deleteAction_removesTheChosenExpenseOnceConfirmed() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"), invoice(2, "2026-12-28", "Pharmacy"))
+
+        chooseForSecondRow(DELETE)
+
+        composeRule.onNode(isPopup()).assertDoesNotExist()
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_invoice_removal))
+        assertEquals(emptyList<Long>(), invoices.deleted.toList())
+        composeRule.onNodeWithText(context.getString(R.string.ok)).performClick()
+        composeRule.waitUntil(TIMEOUT) {
+            composeRule.onAllNodesWithText("Pharmacy").fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(listOf(2L), invoices.deleted.toList())
+        composeRule.onNodeWithText("Groceries").assertExists()
+    }
+
+    @Test
+    fun cancelledDelete_sendsNothing() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"), invoice(2, "2026-12-28", "Pharmacy"))
+        chooseForSecondRow(DELETE)
+
+        composeRule.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Pharmacy").assertExists()
+        assertEquals(emptyList<Long>(), invoices.deleted.toList())
+    }
+
+    @Test
+    fun changeAccountAction_opensItsDialogForThatExpense() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"), invoice(2, "2026-12-28", "Pharmacy", "7.00"))
+
+        chooseForSecondRow(context.getString(R.string.change_account))
+
+        composeRule.onNode(isPopup()).assertDoesNotExist()
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_change_account_invoice))
+        composeRule.onNode(hasText("Pharmacy") and hasAnyAncestor(isDialog())).assertExists()
+        composeRule.onNode(hasText(money("7.00")) and hasAnyAncestor(isDialog())).assertExists()
+    }
+
+    @Test
+    fun tap_opensTheReceipt() {
+        openScreen(invoice(31, "2026-12-28", "Groceries"))
+
+        composeRule.onNodeWithText("Groceries").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(31L), opened.toList())
+    }
+
+    @Test
+    fun longPress_opensTheAccountChange() {
+        openScreen(invoice(31, "2026-12-28", "Groceries"))
+
+        composeRule.onNodeWithText("Groceries").performTouchInput { longClick() }
+
+        composeRule.waitForDialog(context.getString(R.string.dialog_title_change_account_invoice))
+        assertEquals(emptyList<Long>(), opened.toList())
+    }
+
+    private fun chooseForSecondRow(action: String) {
+        composeRule.onAllNodesWithContentDescription(MORE)[1].performClick()
+        composeRule.onNodeWithText(action).performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun invoice(id: Long, date: String, name: String, price: String = "1.00") =
+        AccountInvoice(id, name, date, BigDecimal(price), "Main")
+
+    private fun openScreen(vararg items: AccountInvoice) {
+        accounts.invoices = items.toList()
+        val accountViewModel = AccountViewModel(AccountRepository(accounts))
+        val invoiceViewModel = InvoiceViewModel(InvoiceRepository(invoices))
+        composeRule.setContent {
+            MaterialTheme {
+                AccountOutcomeDetailsScreen(
+                    accountId = ACCOUNT_ID,
+                    name = "Main",
+                    outcome = "sum of expenses",
+                    accountViewModel = accountViewModel,
+                    invoiceViewModel = invoiceViewModel,
+                    invoiceRemoved = "Removed",
+                    failedToRemoveInvoice = "Remove failed",
+                    failedToLoadAccountInvoices = "Invoices failed",
+                    onOpenInvoiceDetails = { opened += it }
+                )
+            }
+        }
+        composeRule.waitForText(items.first().name)
+        composeRule.waitForIdle()
+    }
+
+    private companion object {
+        const val DELETE = "Usuń"
+    }
+}
+
 /** Runs the budget screen on a fake API helper, so no server is contacted. */
 @RunWith(AndroidJUnit4::class)
 class ClientFixesBudgetScreenTest {
@@ -1963,7 +2230,9 @@ private class ClientFixesAccounts : AccountApiHelper {
     override suspend fun getAccountInvoices(accountId: Int): Response<List<AccountInvoice>> =
         Response.success(invoices)
 
-    override suspend fun getAccountIncome(accountId: Int): Response<List<AccountIncome>> = unused()
+    @Volatile var incomes = emptyList<AccountIncome>()
+
+    override suspend fun getAccountIncome(accountId: Int): Response<List<AccountIncome>> = Response.success(incomes)
     val transfers = CopyOnWriteArrayList<TransferMoneyRequest>()
 
     override suspend fun transferMoney(request: TransferMoneyRequest): Response<UpdateAccountResponse> {
@@ -2031,5 +2300,10 @@ private class ClientFixesInvoices : InvoiceApiHelper {
     override suspend fun createNewInvoice(newInvoiceRequest: NewInvoiceRequest): Response<CreateInvoiceResponse> =
         error("Not used by these tests")
 
-    override suspend fun deleteInvoice(invoiceId: Long): Response<Void> = error("Not used by these tests")
+    val deleted = CopyOnWriteArrayList<Long>()
+
+    override suspend fun deleteInvoice(invoiceId: Long): Response<Void> {
+        deleted += invoiceId
+        return Response.success(null)
+    }
 }

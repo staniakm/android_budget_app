@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.icons.filled.MoreVert
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,7 +34,6 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.example.internetapi.R
@@ -242,13 +240,17 @@ internal fun AccountOutcomeDetailsScreen(
                     }
                 }
 
-                items(invoices, key = { it.listId }) { invoice ->
-                    AccountInvoiceCard(
-                        invoice = invoice,
-                        onClick = { onOpenInvoiceDetails(invoice.listId) },
-                        onChangeAccount = { accountToChange = invoice },
-                        onDelete = { pendingDelete = invoice }
-                    )
+                // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.
+                invoices.groupBy { it.date }.toSortedMap(reverseOrder()).forEach { (date, ofDay) ->
+                    item(key = "day-$date") { DayHeader(date) }
+                    items(ofDay, key = { it.listId }) { invoice ->
+                        AccountInvoiceRow(
+                            invoice = invoice,
+                            onClick = { onOpenInvoiceDetails(invoice.listId) },
+                            onChangeAccount = { accountToChange = invoice },
+                            onDelete = { pendingDelete = invoice }
+                        )
+                    }
                 }
             }
 
@@ -295,7 +297,8 @@ internal fun AccountOutcomeDetailsScreen(
             title = { Text(text = stringResource(id = R.string.dialog_title_change_account_invoice)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = item?.listId?.toString().orEmpty())
+                    Text(text = item?.name.orEmpty())
+                    Text(text = item?.let { formatMoney(it.price) }.orEmpty())
                     Box(modifier = Modifier.fillMaxWidth()) {
                         Card(
                             modifier = Modifier
@@ -348,66 +351,41 @@ internal fun AccountOutcomeDetailsScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AccountInvoiceCard(
+private fun AccountInvoiceRow(
     invoice: AccountInvoice,
     onClick: () -> Unit,
     onChangeAccount: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onChangeAccount),
-        elevation = 4.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(id = R.string.content_desc_delete_invoice)
-                    )
-                }
-                Text(
-                    text = invoice.name,
-                    style = MaterialTheme.typography.h6,
-                    modifier = Modifier.weight(1f),
-                    fontWeight = FontWeight.SemiBold
-                )
-                TextButton(
-                    onClick = onChangeAccount,
-                    modifier = Modifier.padding(start = 4.dp, end = 0.dp)
-                ) {
-                    Text(
-                        text = stringResource(id = com.example.internetapi.R.string.change_account),
-                        textAlign = TextAlign.End
-                    )
-                }
-            }
+    var showActions by remember { mutableStateOf(false) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = invoice.date,
-                    style = MaterialTheme.typography.body1,
-                    modifier = Modifier.weight(0.55f)
-                )
-                Text(
-                    text = formatMoney(invoice.price),
-                    style = MaterialTheme.typography.body1,
-                    modifier = Modifier.weight(0.45f)
-                )
+    EntryRow(
+        name = invoice.name,
+        amount = formatMoney(invoice.price),
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onChangeAccount),
+        trailing = {
+            Box {
+                IconButton(onClick = { showActions = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(id = R.string.more_actions)
+                    )
+                }
+                DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                    DropdownMenuItem(onClick = {
+                        showActions = false
+                        onDelete()
+                    }) {
+                        Text(text = stringResource(id = R.string.delete_action))
+                    }
+                    DropdownMenuItem(onClick = {
+                        showActions = false
+                        onChangeAccount()
+                    }) {
+                        Text(text = stringResource(id = R.string.change_account))
+                    }
+                }
             }
         }
-    }
+    )
 }

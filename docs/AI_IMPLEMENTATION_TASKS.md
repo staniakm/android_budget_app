@@ -718,3 +718,7 @@ Status: TESTING. Menu and operation icons, Polish decimal comma in percentages; 
 ## TASK-39
 
 Status: TESTING. Date field with a calendar dialog, empty amount fields with zl, decimal comma in account edit; affected screen tests (57) pass (one failed once on window focus and passed on rerun).
+
+## TASK-40
+
+Status: TESTING. Income and expense lists grouped by day with one-line rows; expense actions in a menu; affected screen tests (64) pass.
