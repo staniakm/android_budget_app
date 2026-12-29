@@ -23,10 +23,11 @@
 
 ## Explicit User Rules (Must Follow)
 
-1. Do not use any Git commands for production code work.
-2. New files may be added to Git only in test-related work.
-3. Every new markdown/documentation file must be written in English.
-4. Exception to rules 1 and 2, for the treasury bonds work only: make a local commit after each completed step with passing tests. Add only that step's files, by name, including new production files. Never push.
+1. Make every change test-first: write the test, see it fail, then change the code until it passes.
+2. Commit the test and the change separately: first the test alone, then the change.
+3. Do not leave uncommitted changes after a finished task. Add files by name. Commits are local: never push unless asked.
+4. Do not add "Co-Authored-By" lines to commit messages.
+5. Every new markdown/documentation file must be written in English.
 
 ## Operating Notes For Next Sessions
 

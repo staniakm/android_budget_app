@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The project rules (no Git commands for production work, task tracking, test-first, English-only docs) live in AGENTS.md and are mandatory:
+The project rules (test and change committed separately, task tracking, test-first, English-only docs) live in AGENTS.md and are mandatory:
 
 @AGENTS.md
 
