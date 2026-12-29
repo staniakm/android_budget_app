@@ -55,6 +55,8 @@ Single-module client for the [homeBudgetKotlinApi](https://github.com/staniakm/h
 
 `AndroidView` is still used in Compose for `DatePicker` and MPAndroidChart.
 
+**System bars:** on Android 15+ `config/SystemBars.kt` (registered in `BaseApplication`) pads the content of every activity for the status bar, action bar, navigation bar and keyboard. Screens must not add their own inset padding.
+
 ## Tests
 
 ViewModel tests use hand-written `FakeXApiHelper` classes behind real repositories (no mocking library), with `InstantTaskExecutorRule` and `Dispatchers.setMain`. Adding a method to an `XApiHelper` interface therefore requires updating its fakes in `app/src/test`.

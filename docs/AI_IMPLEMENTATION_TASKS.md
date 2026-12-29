@@ -862,7 +862,7 @@ Current libraries: the app still uses releases from 2022 and earlier.
 
 ## TASK-58: Target SDK 36 (P2)
 
-**Status:** TODO
+**Status:** DONE. targetSdk 36; `config/SystemBars.kt` keeps every screen clear of the bars and keyboard on Android 15+. 347 screen tests pass on API 35. Not checked: rotation on a large screen, keyboard inside dialogs, dark theme, a real Android 16/17 device.
 
 ### Goal
 Adapt to current platform behavior.
@@ -879,7 +879,7 @@ Adapt to current platform behavior.
 
 ## TASK-59: Target SDK 37 and local network access (P3)
 
-**Status:** TODO
+**Status:** TODO, postponed. Not needed while targetSdk is 36: Android 17 then grants local network access with `INTERNET`. Verify on an Android 17 device when done.
 
 ### Goal
 Keep access to the home server when targeting Android 17.
