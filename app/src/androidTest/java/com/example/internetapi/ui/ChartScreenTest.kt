@@ -2,8 +2,12 @@ package com.example.internetapi.ui
 
 import android.view.WindowManager
 import androidx.compose.material.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import okhttp3.ResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -36,6 +41,9 @@ import java.math.BigDecimal
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
 
 /** Runs the chart screen on a fake API helper, so no server is contacted. */
 @RunWith(AndroidJUnit4::class)
@@ -185,6 +193,91 @@ class ChartScreenTest {
         gate.complete(Unit)
 
         composeRule.waitForText(EMPTY)
+    }
+
+    @Test
+    fun donut_drawsProportionalSlicesClockwiseFromTheTop() {
+        budgets.items[0] = listOf(budget("PALIWO", "75.00"), budget("DOM", "125.00"))
+        openScreen()
+        composeRule.waitForText("DOM")
+        assertNotEquals(colourOf("DOM"), colourOf("PALIWO"))
+
+        val donut = donut()
+
+        // DOM takes 0-225 degrees, PALIWO the rest.
+        assertRing(donut, colourOf("DOM"), 20, 110, 200)
+        assertRing(donut, colourOf("PALIWO"), 250, 290, 340)
+    }
+
+    @Test
+    fun donut_leavesTheHoleAndTheOutsideUnpainted() {
+        budgets.items[0] = listOf(budget("PALIWO", "75.00"), budget("DOM", "125.00"))
+        openScreen()
+        composeRule.waitForText("DOM")
+
+        val donut = donut()
+
+        val colours = listOf(colourOf("DOM"), colourOf("PALIWO"))
+        for (angle in listOf(20, 110, 200, 290, 340)) {
+            // The hole ends at 0.66 and the ring at 1 of the outer radius.
+            listOf(0.5f, 0.6f, 1.06f).forEach { radius ->
+                val pixel = donut.at(angle, radius)
+                assertTrue("Painted at $angle deg, radius $radius", colours.none { pixel.isClose(it) })
+            }
+        }
+    }
+
+    @Test
+    fun donut_withOneSlice_isAFullRing() {
+        budgets.items[0] = listOf(budget("DOM", "125.00"))
+        openScreen()
+        composeRule.waitForText("DOM")
+
+        assertRing(donut(), colourOf("DOM"), *IntArray(12) { it * 30 })
+    }
+
+    @Test
+    fun donut_isRedrawnAfterAMonthChange() {
+        budgets.items[0] = listOf(budget("DOM", "125.00"))
+        openScreen()
+        composeRule.waitForText("DOM")
+        assertRing(donut(), colourOf("DOM"), 45, 135, 225, 315)
+
+        previous()
+        composeRule.waitForText("Home")
+
+        // Home takes 0-348 degrees, the collected rest the last 12.
+        val donut = donut()
+        assertRing(donut, colourOf("Home"), 45, 135, 225, 315)
+        assertRing(donut, colourOf("Reszta"), 354)
+    }
+
+    private fun donut() = composeRule.onNodeWithTag("chart-donut", useUnmergedTree = true)
+        .apply { assertExists() }
+        .captureToImage().toPixelMap()
+
+    private fun colourOf(category: String) = categoryStyle(category).color
+
+    /** Angle clockwise from 12 o'clock, radius as a part of the outer radius of the ring. */
+    private fun PixelMap.at(angle: Int, radius: Float): Color {
+        val distance = min(width, height) / 2f * radius
+        val radians = Math.toRadians(angle.toDouble())
+        return this[
+            (width / 2f + distance * sin(radians).toFloat()).toInt(),
+            (height / 2f - distance * cos(radians).toFloat()).toInt()
+        ]
+    }
+
+    private fun Color.isClose(other: Color) =
+        abs(red - other.red) < 0.02f && abs(green - other.green) < 0.02f && abs(blue - other.blue) < 0.02f
+
+    private fun assertRing(donut: PixelMap, colour: Color, vararg angles: Int) {
+        for (angle in angles) {
+            listOf(0.7f, 0.83f, 0.95f).forEach { radius ->
+                val pixel = donut.at(angle, radius)
+                assertTrue("$pixel instead of $colour at $angle deg, radius $radius", pixel.isClose(colour))
+            }
+        }
     }
 
     private fun openScreen() {
