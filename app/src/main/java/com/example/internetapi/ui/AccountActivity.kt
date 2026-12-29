@@ -124,7 +124,6 @@ internal fun AccountScreen(
 
     LaunchedEffect(accountsResource?.status) {
         when (accountsResource?.status) {
-            Status.ERROR -> showMessage("Coś poszło nie tak")
             Status.SUCCESS -> {
                 val list = accountsResource.data
                 if (list != null) {
@@ -167,6 +166,9 @@ internal fun AccountScreen(
                     contentPadding = PaddingValues(0.dp),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
                 ) {
+                    if (accountsResource?.status == Status.ERROR) {
+                        item { ErrorState("Coś poszło nie tak", onRetry = { refreshKey += 1 }) }
+                    }
                     if (accountsResource?.status == Status.SUCCESS && items.isEmpty()) {
                         item { EmptyState("Brak kont") }
                     }

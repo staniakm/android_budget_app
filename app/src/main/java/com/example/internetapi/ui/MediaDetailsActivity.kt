@@ -141,7 +141,6 @@ internal fun MediaDetailsScreen(
 
     LaunchedEffect(usageResource?.status, mediaTypeId) {
         if (mediaTypeId <= 0) showMessage("Brak identyfikatora mediów")
-        if (usageResource?.status == Status.ERROR) showMessage(failedToLoadMessage)
     }
 
     var showAddDialog by rememberSaveable(mediaTypeId) { mutableStateOf(false) }
@@ -227,6 +226,9 @@ internal fun MediaDetailsScreen(
                 contentPadding = PaddingValues(AppSpacing.Screen),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                if (usageResource?.status == Status.ERROR) {
+                    item { ErrorState(failedToLoadMessage, onRetry = { refreshKey += 1 }) }
+                }
                 // Not said while a removal is pending, as it may still fail.
                 if (usageResource?.status == Status.SUCCESS && items.isEmpty() && removeId == null) {
                     item { EmptyState("Brak odczytów. Dodaj pierwszy przyciskiem +.") }

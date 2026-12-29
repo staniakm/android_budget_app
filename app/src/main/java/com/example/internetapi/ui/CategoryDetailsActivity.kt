@@ -116,13 +116,6 @@ internal fun CategoryDetailsScreen(
     }
     val categoriesResource = observeResource(categoriesLiveData)
 
-    LaunchedEffect(detailsResource?.status) {
-        when (detailsResource?.status) {
-            Status.ERROR -> showMessage("Nie udało się wczytać szczegółów kategorii")
-            else -> Unit
-        }
-    }
-
     var changeLiveData by remember { mutableStateOf<LiveData<Resource<Assortment>>?>(null) }
     val changeResource = observeResource(changeLiveData)
 
@@ -163,6 +156,11 @@ internal fun CategoryDetailsScreen(
             ) {
                 if (!title.isNullOrBlank()) {
                     item { CategoryHeader(title) }
+                }
+                if (detailsResource?.status == Status.ERROR) {
+                    item {
+                        ErrorState("Nie udało się wczytać szczegółów kategorii", onRetry = { refreshKey += 1 })
+                    }
                 }
                 if (detailsResource?.status == Status.SUCCESS && items.isEmpty()) {
                     item { EmptyState("Brak zakupów w tym miesiącu") }

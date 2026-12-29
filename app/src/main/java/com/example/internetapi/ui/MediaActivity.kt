@@ -108,12 +108,6 @@ internal fun MediaScreen(
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
     }
 
-    LaunchedEffect(mediaTypesResource?.status) {
-        if (mediaTypesResource?.status == Status.ERROR) {
-            showMessage(failedLoadMediaTypesMessage)
-        }
-    }
-
     LaunchedEffect(addResource?.status) {
         when (addResource?.status) {
             Status.SUCCESS -> {
@@ -159,7 +153,9 @@ internal fun MediaScreen(
                 contentPadding = PaddingValues(AppSpacing.Screen),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
-                if (items.isEmpty() && mediaTypesResource?.status == Status.SUCCESS) {
+                if (mediaTypesResource?.status == Status.ERROR) {
+                    item { ErrorState(failedLoadMediaTypesMessage, onRetry = { refreshKey += 1 }) }
+                } else if (items.isEmpty() && mediaTypesResource?.status == Status.SUCCESS) {
                     item { EmptyState(emptyStateNoDataMessage) }
                 } else {
                     items(items) { mediaType ->

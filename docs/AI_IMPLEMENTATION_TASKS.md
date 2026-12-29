@@ -765,7 +765,7 @@ Status: DONE. Main menu with an app bar and a settings icon, shared empty state 
 
 ## TASK-51
 
-Status: POSTPONED (2026-12-29). Show a lasting load error with a "Spróbuj ponownie" button instead of a disappearing snackbar, styled like the empty state. Today a failed load (for example the category screen) leaves an empty screen and no way to retry.
+Status: DONE. A failed list load shows a lasting message with a "Spróbuj ponownie" button instead of a snackbar; JVM and affected screen tests (335) pass.
 
 ## TASK-52
 

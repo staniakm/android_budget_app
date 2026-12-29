@@ -130,13 +130,6 @@ internal fun BudgetScreen(
         }
     }
 
-    LaunchedEffect(budgetsResource?.status) {
-        when (budgetsResource?.status) {
-            Status.ERROR -> showMessage("Nie udało się wczytać budżetu")
-            else -> Unit
-        }
-    }
-
     LaunchedEffect(recalcResource?.status) {
         when (recalcResource?.status) {
             Status.SUCCESS -> {
@@ -210,6 +203,10 @@ internal fun BudgetScreen(
                 contentPadding = PaddingValues(AppSpacing.Screen),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                // A successful recalculation after a failed load has brought the data.
+                if (budgetsResource?.status == Status.ERROR && recalculated == null) {
+                    item { ErrorState("Nie udało się wczytać budżetu", onRetry = { refreshKey += 1 }) }
+                }
                 if (budgetsResource?.status == Status.LOADING) {
                     item {
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -95,12 +95,6 @@ internal fun ChartScreen(viewModel: BudgetViewModel) {
     val budgetsLiveData = remember(refreshKey) { viewModel.getBudgets() }
     val budgetsResource = observeResource(budgetsLiveData)
 
-    LaunchedEffect(budgetsResource?.status) {
-        if (budgetsResource?.status == Status.ERROR) {
-            scaffoldState.snackbarHostState.showSnackbar("Nie udało się wczytać danych")
-        }
-    }
-
     val budgets = budgetsResource?.data?.budgets
     val slices = remember(budgets) { budgets?.let(::chartSlices) }
 
@@ -135,7 +129,9 @@ internal fun ChartScreen(viewModel: BudgetViewModel) {
             )
 
             Box(modifier = Modifier.fillMaxSize()) {
-                if (slices != null && slices.isEmpty()) {
+                if (budgetsResource?.status == Status.ERROR) {
+                    ErrorState("Nie udało się wczytać danych", onRetry = { reload() })
+                } else if (slices != null && slices.isEmpty()) {
                     EmptyState("Brak wydatków w tym miesiącu")
                 } else if (slices != null) {
                     LazyColumn(

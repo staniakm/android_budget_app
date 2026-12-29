@@ -1,5 +1,9 @@
 package com.example.internetapi.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -22,7 +26,6 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,14 +75,9 @@ internal fun InvoiceDetailsScreen(
 ) {
     val scaffoldState = rememberScaffoldState()
 
-    val liveData = remember(invoiceId) { viewModel.invoiceDetails(invoiceId) }
+    var refreshKey by rememberSaveable(invoiceId) { mutableStateOf(0) }
+    val liveData = remember(invoiceId, refreshKey) { viewModel.invoiceDetails(invoiceId) }
     val resource = observeResource(liveData)
-
-    LaunchedEffect(resource?.status) {
-        if (resource?.status == Status.ERROR) {
-            scaffoldState.snackbarHostState.showSnackbar(errorMessage)
-        }
-    }
 
     val items = resource?.data.orEmpty()
     val status = resource?.status
@@ -101,7 +99,9 @@ internal fun InvoiceDetailsScreen(
                     ReceiptHeader(shopName = shopName, date = date, total = total)
                 }
 
-                if (!isLoading && items.isEmpty()) {
+                if (status == Status.ERROR) {
+                    item { ErrorState(errorMessage, onRetry = { refreshKey += 1 }) }
+                } else if (!isLoading && items.isEmpty()) {
                     item {
                         EmptyState("Brak pozycji")
                     }

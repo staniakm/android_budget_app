@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.MoreVert
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
@@ -120,7 +121,8 @@ internal fun AccountOutcomeDetailsScreen(
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
     }
 
-    val invoicesLiveData = remember(accountId) {
+    var refreshKey by rememberSaveable(accountId) { mutableStateOf(0) }
+    val invoicesLiveData = remember(accountId, refreshKey) {
         if (accountId <= 0) null else accountViewModel.accountInvoices(accountId)
     }
     val invoicesResource = observeResource(invoicesLiveData)
@@ -133,9 +135,6 @@ internal fun AccountOutcomeDetailsScreen(
     LaunchedEffect(invoicesResource?.status, accountId) {
         if (accountId <= 0) {
             showMessage(missingAccountIdMessage)
-        }
-        if (invoicesResource?.status == Status.ERROR) {
-            showMessage(failedToLoadAccountInvoices)
         }
     }
 
@@ -232,6 +231,9 @@ internal fun AccountOutcomeDetailsScreen(
                     }
                 }
 
+                if (invoicesResource?.status == Status.ERROR) {
+                    item { ErrorState(failedToLoadAccountInvoices, onRetry = { refreshKey += 1 }) }
+                }
                 if (invoicesResource?.status == Status.SUCCESS && invoices.isEmpty()) {
                     item { EmptyState("Brak wydatków w tym miesiącu") }
                 }

@@ -63,6 +63,8 @@ internal fun <T> InvestmentList(
     items: List<T>?,
     emptyMessage: Int,
     key: (T) -> Any,
+    error: String?,
+    onRetry: () -> Unit,
     state: LazyListState = rememberLazyListState(),
     card: @Composable (T) -> Unit
 ) {
@@ -77,7 +79,10 @@ internal fun <T> InvestmentList(
         ),
         verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
     ) {
-        if (items != null && items.isEmpty()) {
+        // The list loaded before stays under the error.
+        if (error != null) {
+            item { ErrorState(error, onRetry = onRetry) }
+        } else if (items != null && items.isEmpty()) {
             item { EmptyState(stringResource(id = emptyMessage)) }
         }
         items(items.orEmpty(), key = key) { card(it) }

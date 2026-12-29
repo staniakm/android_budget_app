@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.Button
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -99,5 +101,27 @@ internal fun <T> SelectField(
                 }
             }
         }
+    }
+}
+
+/** Said in place of a list which failed to load, until it is loaded again. */
+@Composable
+internal fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Decorative, the message says it all.
+        Icon(
+            Icons.Filled.Warning,
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+            tint = MaterialTheme.colors.error
+        )
+        Text(text = message, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center)
+        Button(onClick = onRetry) { Text(text = "Spróbuj ponownie") }
     }
 }

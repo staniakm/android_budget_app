@@ -289,9 +289,6 @@ internal fun AccountDetailsScreen(
         if (accountId <= 0) {
             showMessage(missingAccountIdMessage)
         }
-        if (operationsResource?.status == Status.ERROR) {
-            showMessage(failedOperationsMessage)
-        }
     }
 
     LaunchedEffect(incomeTypesResource?.status) {
@@ -426,6 +423,9 @@ internal fun AccountDetailsScreen(
                         }
                     }
 
+                    if (operationsResource?.status == Status.ERROR) {
+                        item { ErrorState(failedOperationsMessage, onRetry = { refreshKey += 1 }) }
+                    }
                     if (operationsResource?.status == Status.SUCCESS && operations.isEmpty()) {
                         item {
                             EmptyState(stringResource(id = R.string.operations_empty))

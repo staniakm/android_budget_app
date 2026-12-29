@@ -120,15 +120,9 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
 
     LaunchedEffect(depositsResource) {
         depositsResource?.data?.let { deposits = it }
-        if (depositsResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_deposit_load, depositsResource.message))
-        }
     }
     LaunchedEffect(closedResource) {
         closedResource?.data?.let { closedDeposits = it }
-        if (closedResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_deposit_load, closedResource.message))
-        }
     }
     LaunchedEffect(accountsResource) {
         accountsResource?.data?.let { list -> accounts = list.sortedBy { it.name } }
@@ -295,7 +289,14 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                         }
                     }
                     if (selectedTab == 0) {
-                        InvestmentList(items = deposits, emptyMessage = R.string.deposits_empty_active, key = { it.id }) {
+                        InvestmentList(
+                            items = deposits,
+                            emptyMessage = R.string.deposits_empty_active,
+                            key = { it.id },
+                            error = depositsResource?.takeIf { it.status == Status.ERROR }
+                                ?.let { stringResource(R.string.error_deposit_load, it.message.toString()) },
+                            onRetry = { refreshKey += 1 }
+                        ) {
                             val cardKey = it.id.toString()
                             ActiveDepositCard(
                                 expanded = cardKey in expandedCards,
@@ -315,7 +316,14 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                             )
                         }
                     } else {
-                        InvestmentList(items = closedDeposits, emptyMessage = R.string.deposits_empty_closed, key = { it.id }) {
+                        InvestmentList(
+                            items = closedDeposits,
+                            emptyMessage = R.string.deposits_empty_closed,
+                            key = { it.id },
+                            error = closedResource?.takeIf { it.status == Status.ERROR }
+                                ?.let { stringResource(R.string.error_deposit_load, it.message.toString()) },
+                            onRetry = { refreshKey += 1 }
+                        ) {
                             ClosedDepositCard(deposit = it, accountName = accountName(accounts, it.accountId))
                         }
                     }

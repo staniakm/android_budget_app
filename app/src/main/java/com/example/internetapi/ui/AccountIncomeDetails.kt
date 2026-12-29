@@ -1,5 +1,9 @@
 package com.example.internetapi.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.os.Bundle
@@ -91,14 +95,14 @@ internal fun AccountIncomeDetailsScreen(
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
     }
 
-    val incomeLiveData = remember(accountId) {
+    var refreshKey by rememberSaveable(accountId) { mutableStateOf(0) }
+    val incomeLiveData = remember(accountId, refreshKey) {
         if (accountId <= 0) null else viewModel.getAccountIncome(accountId)
     }
     val incomeResource = observeResource(incomeLiveData)
 
     LaunchedEffect(incomeResource?.status, accountId) {
         if (accountId <= 0) showMessage(missingAccountIdMessage)
-        if (incomeResource?.status == Status.ERROR) showMessage(failedMessage)
     }
 
     val isLoading = incomeResource?.status == Status.LOADING
@@ -136,6 +140,9 @@ internal fun AccountIncomeDetailsScreen(
                     }
                 }
 
+                if (incomeResource?.status == Status.ERROR) {
+                    item { ErrorState(failedMessage, onRetry = { refreshKey += 1 }) }
+                }
                 if (incomeResource?.status == Status.SUCCESS && items.isEmpty()) {
                     item { EmptyState("Brak przychodów w tym miesiącu") }
                 }

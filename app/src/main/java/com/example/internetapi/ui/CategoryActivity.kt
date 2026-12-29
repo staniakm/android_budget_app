@@ -88,13 +88,6 @@ internal fun CategoryScreen(
         scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
     }
 
-    LaunchedEffect(categoriesResource?.status) {
-        when (categoriesResource?.status) {
-            Status.ERROR -> showMessage("Nie udało się wczytać kategorii")
-            else -> Unit
-        }
-    }
-
     Scaffold(scaffoldState = scaffoldState) { innerPadding ->
         Column(
             modifier = Modifier
@@ -125,6 +118,9 @@ internal fun CategoryScreen(
                 contentPadding = PaddingValues(AppSpacing.Screen),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                if (categoriesResource?.status == Status.ERROR) {
+                    item { ErrorState("Nie udało się wczytać kategorii", onRetry = { refreshKey += 1 }) }
+                }
                 if (items.isEmpty() && categoriesResource?.status == Status.SUCCESS) {
                     item { EmptyState("Brak kategorii") }
                 }

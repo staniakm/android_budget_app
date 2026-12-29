@@ -151,18 +151,12 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     LaunchedEffect(bondsResource) {
         bondsResource?.data?.let { bonds = it }
         if (bondsResource?.status == Status.SUCCESS) bondsLoadedKey = loadKey
-        if (bondsResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_bond_load, bondsResource.message))
-        }
     }
     LaunchedEffect(closedResource) {
         closedResource?.data?.let { closedBonds = it }
         if (closedResource?.status == Status.SUCCESS) {
             closedLoadedKey = loadKey
             redeemBlockedFrom?.let { if (loadKey >= it) redeemBlockedFrom = null }
-        }
-        if (closedResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_bond_closed_load, closedResource.message))
         }
     }
     LaunchedEffect(accountsResource) {
@@ -460,6 +454,9 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                         InvestmentList(
                             items = bonds,
                             emptyMessage = R.string.bonds_empty,
+                            error = bondsResource?.takeIf { it.status == Status.ERROR }
+                                ?.let { stringResource(R.string.error_bond_load, it.message.toString()) },
+                            onRetry = { refreshKey += 1 },
                             key = { it.id },
                             state = listState
                         ) {
@@ -489,6 +486,9 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                         InvestmentList(
                             items = closedBonds,
                             emptyMessage = R.string.bonds_closed_empty,
+                            error = closedResource?.takeIf { it.status == Status.ERROR }
+                                ?.let { stringResource(R.string.error_bond_closed_load, it.message.toString()) },
+                            onRetry = { refreshKey += 1 },
                             key = { it.redemptionId },
                             state = closedListState
                         ) {
