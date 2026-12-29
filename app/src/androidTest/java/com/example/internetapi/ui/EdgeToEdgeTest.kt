@@ -3,7 +3,10 @@ package com.example.internetapi.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Rect
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -31,7 +35,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.internetapi.R
 import com.example.internetapi.models.Account
 import com.example.internetapi.models.MonthBudget
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -165,6 +172,57 @@ class EdgeToEdgeTest {
     @Test
     fun bondForm_withKeyboard_saveButtonCanBeReached() =
         assertFormButtonReachableWithKeyboard(BondActivity::class.java, R.string.bond_add, R.string.bond_quantity)
+
+    @Test
+    fun main_light_navigationBarShowsTheApp() = assertNavigationBar(MainActivity::class.java, night = false)
+
+    @Test
+    fun main_dark_navigationBarShowsTheApp() = assertNavigationBar(MainActivity::class.java, night = true)
+
+    @Test
+    fun settings_light_navigationBarShowsTheApp() = assertNavigationBar(SettingsActivity::class.java, night = false)
+
+    @Test
+    fun settings_dark_navigationBarShowsTheApp() = assertNavigationBar(SettingsActivity::class.java, night = true)
+
+    /**
+     * With three buttons the system draws its own scrim behind the navigation bar, which may hide
+     * the buttons, unless the window turns it off. The icons then have to suit the app's background.
+     */
+    private fun assertNavigationBar(activity: Class<out Activity>, night: Boolean) {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
+        // "Night mode: yes", "no" or "auto".
+        val before = shell("cmd uimode night").substringAfter(':').trim()
+        try {
+            shell("cmd uimode night ${if (night) "yes" else "no"}")
+            ActivityScenario.launch<Activity>(intent(activity)).use { scenario ->
+                eventually {
+                    scenario.onActivity {
+                        val mode = it.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                        assertEquals("Theme of the screen", night, mode == Configuration.UI_MODE_NIGHT_YES)
+                        assertFalse(
+                            "The system scrim is drawn behind the navigation bar",
+                            it.window.isNavigationBarContrastEnforced
+                        )
+                        assertEquals(
+                            "Dark navigation bar icons",
+                            !night,
+                            WindowCompat.getInsetsController(it.window, it.window.decorView)
+                                .isAppearanceLightNavigationBars
+                        )
+                    }
+                }
+            }
+        } finally {
+            shell("cmd uimode night $before")
+        }
+    }
+
+    /** Waits for the command to end and returns what it printed. */
+    private fun shell(command: String): String {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes().decodeToString() }
+    }
 
     private fun assertFormButtonClear(activity: Class<out Activity>, addLabel: Int) {
         ActivityScenario.launch<Activity>(intent(activity)).use { scenario ->
