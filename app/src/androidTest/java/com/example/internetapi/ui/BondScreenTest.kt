@@ -245,6 +245,26 @@ class BondScreenTest {
     }
 
     @Test
+    fun bondLoadError_staysWithRetryUntilALoadSucceeds() {
+        val message = context.getString(R.string.error_bond_load, "Database is down")
+        bonds.loadFailure = bondError("Database is down")
+        openScreen()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(text(R.string.bonds_empty)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(text(R.string.bond_add)).assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { bonds.loadGate = it }
+        bonds.loadFailure = null
+        bonds.items = listOf(bondOf(1, "OTS0101"))
+        composeRule.retry { bonds.loads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        waitFor(hasText("OTS0101"))
+        composeRule.assertNoLoadError(message)
+    }
+
+    @Test
     fun accountsLoadError_isReportedAndBondsStayVisible() {
         bonds.items = listOf(bondOf(1, "OTS0101"))
         accounts.failure = bondError("Database is down")
@@ -1194,6 +1214,26 @@ class BondScreenTest {
 
         waitForDisplayed(hasText(context.getString(R.string.error_bond_closed_load, "Database is down")))
         composeRule.onNodeWithText(text(R.string.bonds_closed_empty)).assertDoesNotExist()
+    }
+
+    @Test
+    fun closedLoadError_staysWithRetryUntilALoadSucceeds() {
+        val message = context.getString(R.string.error_bond_closed_load, "Database is down")
+        bonds.closedFailure = bondError("Database is down")
+        openScreen()
+        showClosed()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(text(R.string.bonds_closed_empty)).assertDoesNotExist()
+
+        val gate = CompletableDeferred<Unit>().also { bonds.closedGate = it }
+        bonds.closedFailure = null
+        bonds.closedItems = listOf(closedOf(1, "OTS0101"))
+        composeRule.retry { bonds.closedLoads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        waitFor(hasText("OTS0101"))
+        composeRule.assertNoLoadError(message)
     }
 
     @Test

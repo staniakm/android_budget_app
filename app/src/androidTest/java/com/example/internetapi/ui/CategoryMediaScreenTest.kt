@@ -174,6 +174,42 @@ class CategoryScreenLayoutTest {
         composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
     }
 
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        val message = "Nie udało się wczytać kategorii"
+        categories.failure = true
+        openScreen()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
+
+        // Another failure shows the error again.
+        composeRule.retry { categories.loads }
+        composeRule.awaitLoadError(message)
+
+        val gate = CompletableDeferred<Unit>().also { categories.gate = it }
+        categories.failure = false
+        composeRule.retry { categories.loads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        composeRule.awaitText("Food")
+        composeRule.assertNoLoadError(message)
+    }
+
+    @Test
+    fun monthChange_reloadsAndDropsTheError() {
+        categories.failure = true
+        openScreen()
+        composeRule.awaitLoadError("Nie udało się wczytać kategorii")
+
+        categories.failure = false
+        composeRule.onNodeWithContentDescription("Poprzedni").performClick()
+
+        composeRule.awaitText("Food")
+        composeRule.assertNoLoadError("Nie udało się wczytać kategorii")
+    }
+
     private fun openScreen() {
         val viewModel = CategoryViewModel(CategoryRepository(categories))
         composeRule.setContent {
@@ -440,6 +476,25 @@ class CategoryDetailsScreenLayoutTest {
         composeRule.onNodeWithText(NO_PURCHASES).assertDoesNotExist()
     }
 
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        val message = "Nie udało się wczytać szczegółów kategorii"
+        categories.detailsFailure = true
+        showScreen()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(NO_PURCHASES).assertDoesNotExist()
+        composeRule.onNodeWithText("Food").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { categories.detailsGate = it }
+        categories.detailsFailure = false
+        composeRule.retry { categories.detailLoads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        composeRule.awaitText("Bread")
+        composeRule.assertNoLoadError(message)
+    }
+
     private fun showScreen() {
         val viewModel = CategoryViewModel(CategoryRepository(categories))
         composeRule.setContent {
@@ -551,6 +606,26 @@ class MediaScreenLayoutTest {
         composeRule.awaitText("Water")
 
         composeRule.onNodeWithText(NO_MEDIA_TYPES).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        val message = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.error_failed_load_media_types_data)
+        media.typesFailure = true
+        showScreen()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(NO_MEDIA_TYPES).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(ADD).assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { media.typesGate = it }
+        media.typesFailure = false
+        composeRule.retry { media.typeLoads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        composeRule.awaitText("Water")
+        composeRule.assertNoLoadError(message)
     }
 
     private fun showScreen() {
@@ -705,6 +780,24 @@ class MediaDetailsScreenLayoutTest {
         composeRule.awaitText("Remove failed")
         composeRule.awaitText("Grudzień 2026")
         composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        media.usagesFailure = true
+        showScreen()
+        composeRule.awaitLoadError("Load failed")
+        composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(ADD).assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { media.usagesGate = it }
+        media.usagesFailure = false
+        composeRule.retry { media.usageLoads }
+        composeRule.assertNoLoadError("Load failed")
+
+        gate.complete(Unit)
+        composeRule.awaitText("Grudzień 2026")
+        composeRule.assertNoLoadError("Load failed")
     }
 
     private fun usage(value: String) = "Zużycie: ${formatQuantity(BigDecimal(value))}"

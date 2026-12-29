@@ -1160,6 +1160,26 @@ class ClientFixesOperationsListTest {
         composeRule.onNodeWithText(NO_OPERATIONS).assertDoesNotExist()
     }
 
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        accounts.operationsFailure = true
+        accounts.operations = listOf(outcome(1, "2026-12-28", "Biedronka"))
+        openScreen()
+        composeRule.awaitLoadError("Operations failed")
+        composeRule.onNodeWithText(NO_OPERATIONS).assertDoesNotExist()
+        composeRule.onNodeWithText("Saldo").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { accounts.operationsGate = it }
+        accounts.operationsFailure = false
+        composeRule.retry { accounts.operationLoads }
+        composeRule.assertNoLoadError("Operations failed")
+
+        gate.complete(Unit)
+        composeRule.waitForText("Biedronka")
+        composeRule.assertNoLoadError("Operations failed")
+    }
+
     private fun outcome(id: Long, date: String, name: String?, value: String = "1.00") =
         AccountOperation(id, date, BigDecimal(value), ACCOUNT_ID, "OUTCOME", name)
 
@@ -1299,6 +1319,23 @@ class ClientFixesAccountListMonthTest {
         openScreen()
 
         composeRule.onNodeWithText(NO_ACCOUNTS).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        accounts.failure = true
+        showScreen()
+        composeRule.awaitLoadError("Coś poszło nie tak")
+        composeRule.onNodeWithText(NO_ACCOUNTS).assertDoesNotExist()
+
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        accounts.failure = false
+        composeRule.retry { accounts.loads }
+        composeRule.assertNoLoadError("Coś poszło nie tak")
+
+        gate.complete(Unit)
+        composeRule.waitForText("Main")
+        composeRule.assertNoLoadError("Coś poszło nie tak")
     }
 
     private fun openScreen() {
@@ -1883,6 +1920,24 @@ class ClientFixesIncomeListTest {
         composeRule.onNodeWithText(NO_INCOMES).assertDoesNotExist()
     }
 
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        accounts.incomesFailure = true
+        showScreen()
+        composeRule.awaitLoadError("Incomes failed")
+        composeRule.onNodeWithText(NO_INCOMES).assertDoesNotExist()
+        composeRule.onNodeWithText("sum of incomes").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { accounts.incomesGate = it }
+        accounts.incomesFailure = false
+        composeRule.retry { accounts.incomeLoads }
+        composeRule.assertNoLoadError("Incomes failed")
+
+        gate.complete(Unit)
+        composeRule.waitForText("Salary")
+        composeRule.assertNoLoadError("Incomes failed")
+    }
+
     private fun income(id: Long, date: String, description: String, value: String) =
         AccountIncome(id, "Main", BigDecimal(value), date, description)
 
@@ -2078,6 +2133,25 @@ class ClientFixesOutcomeListTest {
         composeRule.onNodeWithText(NO_EXPENSES).assertDoesNotExist()
     }
 
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        accounts.invoicesFailure = true
+        accounts.invoices = listOf(invoice(1, "2026-12-28", "Groceries"))
+        showScreen()
+        composeRule.awaitLoadError("Invoices failed")
+        composeRule.onNodeWithText(NO_EXPENSES).assertDoesNotExist()
+        composeRule.onNodeWithText("sum of expenses").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { accounts.invoicesGate = it }
+        accounts.invoicesFailure = false
+        composeRule.retry { accounts.invoiceLoads }
+        composeRule.assertNoLoadError("Invoices failed")
+
+        gate.complete(Unit)
+        composeRule.waitForText("Groceries")
+        composeRule.assertNoLoadError("Invoices failed")
+    }
+
     private fun chooseForSecondRow(action: String) {
         composeRule.onAllNodesWithContentDescription(MORE)[1].performClick()
         composeRule.onNodeWithText(action).performClick()
@@ -2225,6 +2299,24 @@ class ClientFixesReceiptDetailsTest {
 
         composeRule.onNodeWithText("Razem", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText(money("0"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        invoices.detailsFailure = true
+        openScreen(waitFor = null)
+        composeRule.awaitLoadError("Details failed")
+        composeRule.onNodeWithText("Brak pozycji").assertDoesNotExist()
+        composeRule.onNodeWithText("Corner shop").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { invoices.detailsGate = it }
+        invoices.detailsFailure = false
+        composeRule.retry { invoices.detailsAsked.size }
+        composeRule.assertNoLoadError("Details failed")
+
+        gate.complete(Unit)
+        composeRule.waitForText("Bread")
+        composeRule.assertNoLoadError("Details failed")
     }
 
     private fun item(id: Int, name: String, quantity: String, price: String, discount: String, total: String) =

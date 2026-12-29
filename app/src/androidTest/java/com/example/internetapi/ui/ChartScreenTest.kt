@@ -135,6 +135,36 @@ class ChartScreenTest {
     }
 
     @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        budgets.failing += 0
+        openScreen()
+        composeRule.awaitLoadError(LOAD_ERROR)
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { budgets.gates[0] = it }
+        budgets.failing -= 0
+        composeRule.retry { budgets.months.size }
+        composeRule.assertNoLoadError(LOAD_ERROR)
+
+        gate.complete(Unit)
+        composeRule.waitForText("Food")
+        composeRule.assertNoLoadError(LOAD_ERROR)
+    }
+
+    @Test
+    fun monthChange_dropsTheLoadError() {
+        budgets.failing += 0
+        openScreen()
+        composeRule.awaitLoadError(LOAD_ERROR)
+
+        previous()
+
+        composeRule.waitForText("Home")
+        composeRule.assertNoLoadError(LOAD_ERROR)
+    }
+
+    @Test
     fun monthWithoutExpenses_saysSoWithoutATotal() {
         budgets.items[0] = listOf(budget("Zero", "0.00"), budget("Return", "-5.00"))
         openScreen()

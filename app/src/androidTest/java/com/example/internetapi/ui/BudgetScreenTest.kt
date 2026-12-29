@@ -25,6 +25,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.api.BudgetApiHelper
 import com.example.internetapi.config.formatMoney
@@ -117,6 +118,25 @@ class BudgetScreenLayoutTest {
         composeRule.waitForText(LOAD_ERROR)
         assertEquals(3, count("-"))
         composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadError_staysWithRetryUntilALoadSucceeds() {
+        budgets.failure = true
+        openScreen(waitFor = null)
+        composeRule.awaitLoadError(LOAD_ERROR)
+        composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
+        composeRule.onNodeWithText("Zarobione").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Poprzedni").assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { budgets.gate = it }
+        budgets.failure = false
+        composeRule.retry { budgets.loads }
+        composeRule.assertNoLoadError(LOAD_ERROR)
+
+        gate.complete(Unit)
+        composeRule.waitForText(FOOD)
+        composeRule.assertNoLoadError(LOAD_ERROR)
     }
 
     @Test

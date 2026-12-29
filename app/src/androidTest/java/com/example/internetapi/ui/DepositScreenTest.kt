@@ -479,6 +479,44 @@ class DepositScreenLoadTest {
     }
 
     @Test
+    fun activeLoadError_staysWithRetryUntilALoadSucceeds() {
+        val message = context.getString(R.string.error_deposit_load, "Database is down")
+        deposits.activeLoadFailure = LOAD_ERROR
+        openScreen()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(context.getString(R.string.deposits_empty_active)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.deposit_add)).assertIsDisplayed()
+
+        val gate = CompletableDeferred<Unit>().also { deposits.loadGate = it }
+        deposits.activeLoadFailure = null
+        composeRule.retry { deposits.loads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        waitForText("Lokata A")
+        composeRule.assertNoLoadError(message)
+    }
+
+    @Test
+    fun closedLoadError_staysWithRetryUntilALoadSucceeds() {
+        val message = context.getString(R.string.error_deposit_load, "Database is down")
+        deposits.closedLoadFailure = LOAD_ERROR
+        openScreen()
+        composeRule.onNodeWithText(context.getString(R.string.deposits_closed)).performClick()
+        composeRule.awaitLoadError(message)
+        composeRule.onNodeWithText(context.getString(R.string.deposits_empty_closed)).assertDoesNotExist()
+
+        val gate = CompletableDeferred<Unit>().also { deposits.closedGate = it }
+        deposits.closedLoadFailure = null
+        composeRule.retry { deposits.closedLoads }
+        composeRule.assertNoLoadError(message)
+
+        gate.complete(Unit)
+        waitForText(deposits.closed.first().name)
+        composeRule.assertNoLoadError(message)
+    }
+
+    @Test
     fun accountsLoadError_isReportedAndDepositsStayVisible() {
         accounts.failure = LOAD_ERROR
         openScreen()
@@ -993,8 +1031,16 @@ private class FakeDeposits : DepositApiHelper {
         return activeLoadFailure?.let { failed(it) } ?: Response.success(active)
     }
 
-    override suspend fun getClosedDeposits(): Response<List<ClosedDeposit>> =
-        closedLoadFailure?.let { failed(it) } ?: Response.success(closed)
+    @Volatile var closedLoads = 0
+
+    /** Holds the loads of closed deposits until completed. */
+    @Volatile var closedGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getClosedDeposits(): Response<List<ClosedDeposit>> {
+        closedLoads += 1
+        closedGate?.await()
+        return closedLoadFailure?.let { failed(it) } ?: Response.success(closed)
+    }
 
     override suspend fun createDeposit(request: CreateDepositRequest, requestKey: String): Response<DepositDetails> {
         createKeys += requestKey
