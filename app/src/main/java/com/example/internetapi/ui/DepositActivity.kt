@@ -43,7 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -99,7 +99,7 @@ object DepositTestTags {
 
 @Composable
 internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel: AccountViewModel) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scaffoldState = rememberScaffoldState()
     val scope = rememberCoroutineScope()
@@ -127,7 +127,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
     LaunchedEffect(accountsResource) {
         accountsResource?.data?.let { list -> accounts = list.sortedBy { it.name } }
         if (accountsResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_deposit_accounts, accountsResource.message))
+            showMessage(resources.getString(R.string.error_deposit_accounts, accountsResource.message))
         }
     }
 
@@ -173,12 +173,12 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                 showForm = false
                 selectedTab = 0
                 refreshKey += 1
-                showMessage(context.getString(R.string.success_deposit_created))
+                showMessage(resources.getString(R.string.success_deposit_created))
             }
             Status.ERROR -> {
                 createLiveData = null
                 refreshKey += 1
-                formError = context.getString(R.string.error_deposit_create, createResource.message)
+                formError = resources.getString(R.string.error_deposit_create, createResource.message)
             }
             else -> Unit
         }
@@ -194,7 +194,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
             Status.ERROR -> {
                 updateLiveData = null
                 refreshKey += 1
-                showMessage(context.getString(R.string.error_deposit_update, updateResource.message))
+                showMessage(resources.getString(R.string.error_deposit_update, updateResource.message))
             }
             else -> Unit
         }
@@ -207,7 +207,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                 refreshKey += 1
                 closeResource.data?.let {
                     showMessage(
-                        context.getString(
+                        resources.getString(
                             R.string.success_deposit_closed,
                             it.netInterest.asMoney(),
                             it.payout.asMoney()
@@ -218,7 +218,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
             Status.ERROR -> {
                 closeLiveData = null
                 refreshKey += 1
-                closeError = context.getString(R.string.error_deposit_close, closeResource.message)
+                closeError = resources.getString(R.string.error_deposit_close, closeResource.message)
             }
             else -> Unit
         }
@@ -459,7 +459,7 @@ private fun DepositFormContent(
     onCancel: () -> Unit,
     onSubmit: (CreateDepositRequest) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var name by rememberSaveable { mutableStateOf("") }
     var accountId by rememberSaveable { mutableStateOf<Int?>(null) }
     var amount by rememberSaveable { mutableStateOf("") }
@@ -536,7 +536,7 @@ private fun DepositFormContent(
                     )
                     when (val input = form.toRequest(LocalDate.now())) {
                         is DepositInput.Valid -> onSubmit(input.value)
-                        is DepositInput.Invalid -> onError(context.getString(input.message))
+                        is DepositInput.Invalid -> onError(resources.getString(input.message))
                     }
                 },
                 enabled = enabled
@@ -556,7 +556,7 @@ private fun CloseDepositDialog(
     onDismiss: () -> Unit,
     onConfirm: (CloseDepositRequest) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var bankInterest by rememberSaveable(deposit.id) { mutableStateOf("") }
     var bankTax by rememberSaveable(deposit.id) { mutableStateOf("") }
 
@@ -589,7 +589,7 @@ private fun CloseDepositDialog(
                 onClick = {
                     when (val input = closeDepositInput(bankInterest, bankTax)) {
                         is DepositInput.Valid -> onConfirm(input.value)
-                        is DepositInput.Invalid -> onError(context.getString(input.message))
+                        is DepositInput.Invalid -> onError(resources.getString(input.message))
                     }
                 },
                 enabled = enabled,

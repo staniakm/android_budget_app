@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    compileSdk 33
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     namespace "com.example.internetapi"
 
     defaultConfig {
@@ -41,6 +41,7 @@ dependencies {
     implementation platform(libs.compose.bom)
 
     implementation libs.compose.material
+    implementation libs.compose.material.icons.core
     implementation libs.compose.ui.tooling.preview
     implementation libs.compose.runtime.livedata
     implementation libs.activity.compose

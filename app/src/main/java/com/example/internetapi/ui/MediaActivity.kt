@@ -38,7 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.internetapi.R
@@ -86,7 +86,7 @@ internal fun MediaScreen(
 ) {
     val scaffoldState = rememberScaffoldState()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val failedLoadMediaTypesMessage = stringResource(id = R.string.error_failed_load_media_types_data)
     val failedAddNewMediaMessage = stringResource(id = R.string.error_failed_add_new_media)
     val emptyStateNoDataMessage = stringResource(id = R.string.empty_state_no_data)
@@ -121,7 +121,7 @@ internal fun MediaScreen(
             Status.ERROR -> {
                 val name = addRequestName
                 if (!name.isNullOrBlank()) {
-                    showMessage(context.getString(R.string.error_failed_add_new_media_with_name, name))
+                    showMessage(resources.getString(R.string.error_failed_add_new_media_with_name, name))
                 } else {
                     showMessage(failedAddNewMediaMessage)
                 }

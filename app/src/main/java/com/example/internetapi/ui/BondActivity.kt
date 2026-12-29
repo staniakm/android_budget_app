@@ -44,7 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -120,7 +120,7 @@ object BondTestTags {
 
 @Composable
 internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountViewModel) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scaffoldState = rememberScaffoldState()
     val scope = rememberCoroutineScope()
@@ -162,7 +162,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     LaunchedEffect(accountsResource) {
         accountsResource?.data?.let { list -> accounts = list.sortedBy { it.name } }
         if (accountsResource?.status == Status.ERROR) {
-            showMessage(context.getString(R.string.error_deposit_accounts, accountsResource.message))
+            showMessage(resources.getString(R.string.error_deposit_accounts, accountsResource.message))
         }
     }
 
@@ -231,12 +231,12 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 showForm = false
                 selectedTab = 0
                 refreshKey += 1
-                showMessage(context.getString(R.string.success_bond_created))
+                showMessage(resources.getString(R.string.success_bond_created))
             }
             Status.ERROR -> {
                 createLiveData = null
                 refreshKey += 1
-                formError = context.getString(R.string.error_bond_create, createResource.message)
+                formError = resources.getString(R.string.error_bond_create, createResource.message)
             }
             else -> Unit
         }
@@ -254,12 +254,12 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                         ?.filter { it.quantity > 0 }
                 }
                 refreshKey += 1
-                showMessage(context.getString(R.string.success_bond_rates))
+                showMessage(resources.getString(R.string.success_bond_rates))
             }
             Status.ERROR -> {
                 ratesLiveData = null
                 refreshKey += 1
-                ratesError = context.getString(R.string.error_bond_rates, ratesResource.message)
+                ratesError = resources.getString(R.string.error_bond_rates, ratesResource.message)
             }
             else -> Unit
         }
@@ -273,14 +273,14 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 selectedTab = 0
                 refreshKey += 1
                 redeemResource.data?.let {
-                    showMessage(context.getString(R.string.success_bond_redeemed, it.payout.asMoney()))
+                    showMessage(resources.getString(R.string.success_bond_redeemed, it.payout.asMoney()))
                 }
             }
             Status.ERROR -> {
                 redeemLiveData = null
                 refreshKey += 1
                 redeemBlockedFrom = refreshKey
-                redeemError = context.getString(R.string.error_bond_redeem, redeemResource.message)
+                redeemError = resources.getString(R.string.error_bond_redeem, redeemResource.message)
             }
             else -> Unit
         }
@@ -294,13 +294,13 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 deleteBondId = null
                 bonds = bonds?.filterNot { it.id == deletedId }
                 refreshKey += 1
-                showMessage(context.getString(R.string.success_bond_deleted))
+                showMessage(resources.getString(R.string.success_bond_deleted))
             }
             Status.ERROR -> {
                 deleteLiveData = null
                 deleteBondId = null
                 refreshKey += 1
-                showMessage(context.getString(R.string.error_bond_delete, deleteResource.message))
+                showMessage(resources.getString(R.string.error_bond_delete, deleteResource.message))
             }
             else -> Unit
         }
@@ -770,7 +770,7 @@ private fun RatesFormContent(
     onCancel: () -> Unit,
     onSubmit: (UpdateBondRatesRequest) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var showWarning by rememberSaveable { mutableStateOf(false) }
 
     /** Sends the request, or asks first when [confirmed] is false and booked money would change. */
@@ -787,7 +787,7 @@ private fun RatesFormContent(
                 }
             is DepositInput.Invalid -> {
                 showWarning = false
-                onError(context.getString(input.message))
+                onError(resources.getString(input.message))
             }
         }
     }
@@ -879,7 +879,7 @@ private fun RedeemFormContent(
     onCancel: () -> Unit,
     onSubmit: (RedeemBondRequest) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var quantity by rememberSaveable(key = "bondRedeemQuantity${bond.id}") { mutableStateOf("") }
     var price by rememberSaveable(key = "bondRedeemPrice${bond.id}") { mutableStateOf("") }
     var redemptionDate by rememberSaveable(key = "bondRedeemDate${bond.id}") { mutableStateOf<LocalDate?>(null) }
@@ -964,7 +964,7 @@ private fun RedeemFormContent(
                     val form = BondRedeemForm(quantity, price, redemptionDate)
                     when (val input = form.toRequest(bond, LocalDate.now())) {
                         is DepositInput.Valid -> onSubmit(input.value)
-                        is DepositInput.Invalid -> onError(context.getString(input.message))
+                        is DepositInput.Invalid -> onError(resources.getString(input.message))
                     }
                 },
                 enabled = enabled && !blocked,
@@ -1005,7 +1005,7 @@ private fun BondFormContent(
     onCancel: () -> Unit,
     onSubmit: (CreateBondRequest) -> Unit
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var accountId by rememberSaveable { mutableStateOf<Int?>(null) }
     var type by rememberSaveable { mutableStateOf<BondType?>(null) }
     var quantity by rememberSaveable { mutableStateOf("") }
@@ -1094,7 +1094,7 @@ private fun BondFormContent(
                     )
                     when (val input = form.toRequest(LocalDate.now())) {
                         is DepositInput.Valid -> onSubmit(input.value)
-                        is DepositInput.Invalid -> onError(context.getString(input.message))
+                        is DepositInput.Invalid -> onError(resources.getString(input.message))
                     }
                 },
                 enabled = enabled
