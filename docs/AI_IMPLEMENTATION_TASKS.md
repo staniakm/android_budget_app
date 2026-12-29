@@ -840,7 +840,7 @@ Move off Gradle 7.4, AGP 7.3.0, Kotlin 1.7.10 and kapt.
 
 ## TASK-57: Raise compileSdk and update libraries (P2)
 
-**Status:** TODO
+**Status:** DONE. compileSdk 37.1, current AndroidX, Compose, coroutines, Retrofit 3.0.0 and OkHttp 5.5.1; new lint baseline. Unit tests, lint and 324 screen tests on API 35 pass; data loading checked against a local stub server.
 
 ### Goal
 Current libraries: the app still uses releases from 2022 and earlier.
