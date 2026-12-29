@@ -778,3 +778,153 @@ Status: DONE. Each category has its icon and a stable colour on the category lis
 ## TASK-54
 
 Status: DONE. Category badges on the budget edit and category details screens; category and account pickers are outlined fields; JVM and affected screen tests (31) pass.
+
+---
+
+# Platform Modernization Plan (audit of 2026-12-29)
+
+The app is for private use only and is not published on Google Play. Play requirements (target API deadlines, `applicationId`, release signing, R8) do not apply. Keep `applicationId`, so the installed app keeps its settings.
+
+Execute in order: TASK-55 to TASK-59. TASK-60 and TASK-61 are optional.
+
+Tool versions below come mostly from unofficial sources. Confirm them in official release notes and compatibility tables before each task.
+
+Version bumps usually have no test that fails first. Treat the existing tests as the safety net, and write a failing test first wherever behavior changes. Run only the affected screen tests.
+
+## TASK-55: Remove legacy view code (P2)
+
+**Status:** TODO
+
+### Goal
+Shrink the code that the toolchain migration has to carry.
+
+### Scope
+- `ui/adapters/*`, `res/layout/*_adapter.xml` and their instrumentation tests
+- `viewBinding`, `recyclerview`, `constraintlayout`, `android.enableJetifier`
+- resources that become unused
+
+### Acceptance criteria
+- The listed code and dependencies are gone and nothing references them.
+- Compile, unit tests, android test compilation and lint pass.
+
+### Risks and notes
+- Removing Jetifier needs a check that MPAndroidChart still builds and draws.
+- Some shared helpers (for example `functions/RecycleView.kt`) may be used only by the adapters; verify before deleting.
+
+## TASK-56: Migrate the build toolchain (P1)
+
+**Status:** TODO
+
+### Goal
+Move off Gradle 7.4, AGP 7.3.0, Kotlin 1.7.10 and kapt.
+
+### Scope
+- Gradle 9.x, AGP 9.x with built-in Kotlin, Kotlin 2.2 or newer
+- Compose compiler Gradle plugin instead of `kotlinCompilerExtensionVersion`
+- KSP instead of kapt, Hilt 2.59 or newer
+- Java 17 bytecode target, version catalog
+- remove the kapt and UTP workarounds from `gradle.properties`
+- update `README.md`, `AGENTS.md` and `CLAUDE.md`
+
+### Implementation steps
+1. Upgrade in small steps that each build (AGP 8 first, then AGP 9).
+2. Switch Hilt from kapt to KSP.
+3. Remove the workarounds and check that instrumentation tests still run.
+
+### Acceptance criteria
+- Compile, unit tests, android test compilation and lint pass.
+- The app starts and loads data on an emulator.
+
+### Risks and notes
+- Libraries may need minimal bumps here to work with the new compiler.
+
+## TASK-57: Raise compileSdk and update libraries (P2)
+
+**Status:** TODO
+
+### Goal
+Current libraries: the app still uses releases from 2022 and earlier.
+
+### Scope
+- compileSdk 37 (keep targetSdk 33 in this task)
+- Compose BOM, AndroidX, Material, Lifecycle, Coroutines 1.4.3 to 1.11
+- Retrofit 2.7.0 to 3.x, OkHttp 4.5.0 to 5.x
+- refresh `app/lint-baseline.xml` (51 entries no longer match any issue)
+
+### Acceptance criteria
+- Compile, unit tests, android test compilation and lint pass.
+- Affected screen tests pass.
+
+### Risks and notes
+- Upgrade one library group per commit.
+- The coroutines test API changed; test helpers will need updates.
+- The Retrofit and OkHttp 5 pairing is not officially documented; verify requests and logging.
+
+## TASK-58: Target SDK 36 (P2)
+
+**Status:** TODO
+
+### Goal
+Adapt to current platform behavior.
+
+### Scope
+- targetSdk 36
+- edge-to-edge insets on all screens; `android:statusBarColor` is ignored
+- the portrait lock in `AccountOutcomeRegisterActivity` is ignored on large screens
+
+### Acceptance criteria
+- On an API 36 emulator no content is hidden under the system bars or the app bar.
+- Back navigation still respects pending operations (`BackHandler`).
+- Rotating the new expense screen on a large screen keeps the entered data.
+
+## TASK-59: Target SDK 37 and local network access (P3)
+
+**Status:** TODO
+
+### Goal
+Keep access to the home server when targeting Android 17.
+
+### Scope
+- targetSdk 37
+- `ACCESS_LOCAL_NETWORK` in the manifest and a runtime request, with a clear message when denied
+- replace `android:usesCleartextTraffic` with a network security config
+
+### Acceptance criteria
+- On Android 17 the app connects to a LAN server after the permission is granted.
+- Denying the permission shows an explanation instead of a generic network error.
+
+### Risks and notes
+- Without the permission, an app targeting 37 cannot reach the server.
+- The server address is user-configurable, so cleartext rules cannot list only one fixed host.
+
+## TASK-60: Modernize the UI libraries (P3, optional)
+
+**Status:** TODO
+
+### Goal
+Replace dependencies that no longer move forward.
+
+### Scope
+- Material 1 to Material 3
+- MPAndroidChart (old JitPack dependency): evaluate a replacement
+
+### Acceptance criteria
+- Screens keep their behavior; affected screen tests pass.
+
+## TASK-61: Project hygiene (P3, optional)
+
+**Status:** TODO
+
+### Goal
+Catch regressions automatically and control what gets backed up.
+
+### Scope
+- CI for compile, unit tests and lint
+- `dataExtractionRules` for backup behavior
+
+### Acceptance criteria
+- CI runs on the default branch.
+- Backup rules are explicit.
+
+### Risks and notes
+- CI only runs after a push; pushing is the user's decision.
