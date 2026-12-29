@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.api.BudgetApiHelper
@@ -72,6 +73,21 @@ class ChartScreenTest {
         composeRule.onNodeWithText(EMPTY).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Następny").assertIsNotEnabled()
         assertEquals(listOf(0), budgets.months.toList())
+    }
+
+    @Test
+    fun legendRows_haveTheBadgesOfTheirCategories() {
+        budgets.items[0] = listOf(budget("Food", "125.00"), budget("PALIWO", "75.00"), budget("Press", "10.00"))
+        openScreen()
+        composeRule.waitForText("Food")
+
+        listOf("Food", "PALIWO", "Reszta").forEach { name ->
+            val badge = composeRule.onNodeWithTag("category-badge-$name", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode()
+            val y = badge.positionInRoot.y + badge.size.height / 2f
+            assertTrue("Badge of $name in its row", abs(centre(name) - y) < composeRule.density.density * 16)
+            assertTrue("Badge of $name before the name", badge.positionInRoot.x < node(name).positionInRoot.x)
+        }
     }
 
     @Test

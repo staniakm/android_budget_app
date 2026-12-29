@@ -22,6 +22,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.api.BudgetApiHelper
 import com.example.internetapi.config.formatMoney
@@ -173,6 +176,21 @@ class BudgetScreenLayoutTest {
         openScreen()
 
         composeRule.onNodeWithText("Przekroczono", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun eachCard_hasTheBadgeOfItsCategory() {
+        openScreen()
+
+        listOf(FOOD, FUEL).forEach { name ->
+            composeRule.onNode(
+                hasClickAction() and hasAnyDescendant(hasText(name)) and
+                    hasAnyDescendant(hasTestTag("category-badge-$name")),
+                useUnmergedTree = true
+            ).assertExists()
+            composeRule.onNodeWithTag("category-badge-$name", useUnmergedTree = true).assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("F", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

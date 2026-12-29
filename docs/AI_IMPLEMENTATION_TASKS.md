@@ -770,3 +770,7 @@ Status: POSTPONED (2026-12-29). Show a lasting load error with a "Spróbuj ponow
 ## TASK-52
 
 Status: DONE. Grey screen background under white cards in the light theme, emphasised amounts; theme and menu tests (15) pass.
+
+## TASK-53
+
+Status: DONE. Each category has its icon and a stable colour on the category list, budget and chart; a new one gets a letter. JVM and affected screen tests (23) pass.

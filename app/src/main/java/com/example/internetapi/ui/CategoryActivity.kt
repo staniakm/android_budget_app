@@ -154,10 +154,13 @@ private fun CategoryCard(
                 .padding(CategoryDefaults.CardPadding.dp),
             verticalArrangement = Arrangement.spacedBy(CategoryDefaults.CardInnerSpacing.dp)
         ) {
-            Text(
-                text = category.name,
-                style = MaterialTheme.typography.h6
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CategoryBadge(category.name, 36.dp)
+                Text(text = category.name, style = MaterialTheme.typography.h6)
+            }
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 CategorySum("Miesiąc", formatMoney(category.monthSummary), Modifier.weight(1f))

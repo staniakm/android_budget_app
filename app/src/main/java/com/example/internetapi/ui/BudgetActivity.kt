@@ -275,7 +275,7 @@ private fun MonthBudgetCard(
     onClick: () -> Unit
 ) {
     val spendIsOverPlanned = budget.spent > budget.planned
-    val progressColor = if (spendIsOverPlanned) outcomeColor() else MaterialTheme.colors.primary
+    val progressColor = if (spendIsOverPlanned) outcomeColor() else categoryStyle(budget.category).color
 
     AppCard(onClick = onClick) {
         Column(
@@ -289,6 +289,7 @@ private fun MonthBudgetCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                CategoryBadge(budget.category, 28.dp)
                 Text(
                     text = budget.category,
                     modifier = Modifier.weight(1f),

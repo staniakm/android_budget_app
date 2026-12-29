@@ -24,6 +24,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.internetapi.R
@@ -111,6 +114,25 @@ class CategoryScreenLayoutTest {
         composeRule.onNodeWithText("Kategorie").assertDoesNotExist()
         composeRule.onNodeWithText("Ostatni miesiąc", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText(NO_DATA).assertDoesNotExist()
+    }
+
+    @Test
+    fun eachCard_hasTheBadgeOfItsCategory() {
+        val names = listOf("Food", "PALIWO")
+        categories.items = names.mapIndexed { i, name -> Category(4 + i, name, BigDecimal.ONE, BigDecimal.TEN) }
+        openScreen()
+        composeRule.awaitText("PALIWO")
+
+        names.forEach { name ->
+            composeRule.onNode(
+                hasClickAction() and hasAnyDescendant(hasText(name)) and
+                    hasAnyDescendant(hasTestTag("category-badge-$name")),
+                useUnmergedTree = true
+            ).assertExists()
+            composeRule.onNodeWithTag("category-badge-$name", useUnmergedTree = true).assertIsDisplayed()
+        }
+        // The letter of a category without an icon is not read as a text.
+        composeRule.onNodeWithText("F", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

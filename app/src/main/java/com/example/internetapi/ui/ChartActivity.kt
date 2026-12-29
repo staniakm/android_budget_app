@@ -2,10 +2,11 @@ package com.example.internetapi.ui
 
 import android.graphics.Color
 import android.os.Bundle
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.toArgb
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.MaterialTheme
@@ -89,14 +87,6 @@ internal fun chartSlices(budgets: List<MonthBudget>): List<ChartSlice> {
     }
 }
 
-// Readable on both the light and the dark background; repeated when there are more slices.
-private val sliceColors = listOf(
-    0xFF3F6FB5, 0xFF26A69A, 0xFFF2A93B, 0xFFE06C75, 0xFF8E7CC3,
-    0xFF7CB342, 0xFF4FC3F7, 0xFFB07D62, 0xFFEC7FB0, 0xFF90A4AE
-)
-
-private fun sliceColor(index: Int) = androidx.compose.ui.graphics.Color(sliceColors[index % sliceColors.size])
-
 @Composable
 internal fun ChartScreen(viewModel: BudgetViewModel) {
     val scaffoldState = rememberScaffoldState()
@@ -154,7 +144,7 @@ internal fun ChartScreen(viewModel: BudgetViewModel) {
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
                     ) {
                         item { Donut(slices) }
-                        itemsIndexed(slices) { index, slice -> LegendRow(slice, sliceColor(index)) }
+                        items(slices) { slice -> LegendRow(slice) }
                     }
                 }
                 if (budgetsResource?.status == Status.LOADING) {
@@ -191,7 +181,7 @@ private fun Donut(slices: List<ChartSlice>) {
             },
             update = { chart ->
                 val dataSet = PieDataSet(slices.map { PieEntry(it.spent.toFloat(), it.category) }, "").apply {
-                    colors = slices.indices.map { sliceColors[it % sliceColors.size].toInt() }
+                    colors = slices.map { categoryStyle(it.category).color.toArgb() }
                     sliceSpace = 2f
                     selectionShift = 0f
                     setDrawValues(false)
@@ -212,7 +202,7 @@ private fun Donut(slices: List<ChartSlice>) {
 }
 
 @Composable
-private fun LegendRow(slice: ChartSlice, color: androidx.compose.ui.graphics.Color) {
+private fun LegendRow(slice: ChartSlice) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -221,11 +211,7 @@ private fun LegendRow(slice: ChartSlice, color: androidx.compose.ui.graphics.Col
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .background(color, CircleShape)
-            )
+            CategoryBadge(slice.category, 28.dp)
             Text(text = slice.category, modifier = Modifier.weight(1f))
             Text(text = formatMoney(slice.spent), fontWeight = FontWeight.SemiBold)
             Text(
