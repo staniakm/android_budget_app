@@ -11,7 +11,9 @@ private val LightColors = lightColors(
     primary = Color(0xFF1F3A5F),
     primaryVariant = Color(0xFF142944),
     secondary = Color(0xFF00796B),
-    onSecondary = Color.White
+    onSecondary = Color.White,
+    // Slightly grey, so the white cards stand out.
+    background = Color(0xFFF2F4F7)
 )
 
 private val DarkColors = darkColors(

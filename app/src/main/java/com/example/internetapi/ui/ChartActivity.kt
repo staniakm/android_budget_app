@@ -227,7 +227,7 @@ private fun LegendRow(slice: ChartSlice, color: androidx.compose.ui.graphics.Col
                     .background(color, CircleShape)
             )
             Text(text = slice.category, modifier = Modifier.weight(1f))
-            Text(text = formatMoney(slice.spent))
+            Text(text = formatMoney(slice.spent), fontWeight = FontWeight.SemiBold)
             Text(
                 text = "${slice.percent}%",
                 modifier = Modifier.width(44.dp),

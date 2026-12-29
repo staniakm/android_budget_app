@@ -766,3 +766,7 @@ Status: DONE. Main menu with an app bar and a settings icon, shared empty state 
 ## TASK-51
 
 Status: POSTPONED (2026-12-29). Show a lasting load error with a "Spróbuj ponownie" button instead of a disappearing snackbar, styled like the empty state. Today a failed load (for example the category screen) leaves an empty screen and no way to retry.
+
+## TASK-52
+
+Status: DONE. Grey screen background under white cards in the light theme, emphasised amounts; theme and menu tests (15) pass.

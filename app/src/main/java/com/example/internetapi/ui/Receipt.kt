@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,7 @@ internal fun ProductRow(name: String, total: BigDecimal, quantity: BigDecimal, p
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.body1)
-                Text(text = formatMoney(total), style = MaterialTheme.typography.body1)
+                Text(text = formatMoney(total), style = MaterialTheme.typography.body1, fontWeight = FontWeight.SemiBold)
             }
             Text(
                 text = "${formatQuantity(quantity)} × ${formatMoney(price)}",
@@ -53,7 +54,7 @@ internal fun ReceiptHeader(shopName: String?, date: String?, total: BigDecimal?)
             if (total != null) {
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text(text = "Razem", modifier = Modifier.weight(1f), style = MaterialTheme.typography.subtitle1)
-                    Text(text = formatMoney(total), style = MaterialTheme.typography.h6)
+                    Text(text = formatMoney(total), style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
                 }
             }
         }

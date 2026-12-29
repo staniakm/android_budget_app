@@ -648,7 +648,7 @@ private fun SumColumn(
             .padding(vertical = 4.dp)
     ) {
         Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, color = color, style = MaterialTheme.typography.subtitle1)
+        Text(text = value, color = color, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
     }
 }
 

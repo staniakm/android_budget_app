@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +35,7 @@ internal fun EntryRow(
         ) {
             leading()
             Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.body1)
-            Text(text = amount, color = amountColor, style = MaterialTheme.typography.body1)
+            Text(text = amount, color = amountColor, style = MaterialTheme.typography.body1, fontWeight = FontWeight.SemiBold)
             trailing?.invoke()
         }
     }

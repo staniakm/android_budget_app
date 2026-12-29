@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.TopAppBar
 import androidx.compose.material.IconButton
 import androidx.compose.material.Icon
@@ -221,14 +222,19 @@ private fun MenuSummary(accountViewModel: AccountViewModel) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(text = "Saldo kont", style = MaterialTheme.typography.caption)
-            Text(text = balance?.let(::formatMoney) ?: "—", style = MaterialTheme.typography.h5)
+            Text(
+                text = balance?.let(::formatMoney) ?: "—",
+                style = MaterialTheme.typography.h5,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 text = "Wydatki – ${monthSwitcherLabels(monthOffset = month).current}",
                 style = MaterialTheme.typography.caption
             )
             Text(
                 text = spending?.takeIf { it.first == month }?.let { formatMoney(it.second) } ?: "—",
-                style = MaterialTheme.typography.h6
+                style = MaterialTheme.typography.h6,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

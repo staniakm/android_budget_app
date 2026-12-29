@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
@@ -170,6 +171,6 @@ private fun CategoryCard(
 private fun CategorySum(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
         Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, style = MaterialTheme.typography.subtitle1)
+        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
     }
 }
