@@ -53,7 +53,7 @@ Single-module client for the [homeBudgetKotlinApi](https://github.com/staniakm/h
 - `config/AccountHolder.accounts`: filled only when `AccountActivity` loads, then read by the transfer and change-account dialogs. It is empty if that screen was never opened.
 - `constant/Constant.BASE_URL`: set by `MainActivity` from the `hostAddress` preference in `accountSharedPreferences`. Retrofit is a Hilt singleton that reads it once, so changing the host after the first API screen was opened needs a process restart. Launching another Activity directly (as instrumentation tests do) uses `DEFAULT_BASE_URL`.
 
-`AndroidView` is still used in Compose for `DatePicker` and MPAndroidChart.
+`AndroidView` is still used in Compose for `DatePicker`.
 
 **System bars:** on Android 15+ `config/SystemBars.kt` (registered in `BaseApplication`) pads the content of every activity for the status bar, action bar, navigation bar and keyboard. Screens must not add their own inset padding.
 

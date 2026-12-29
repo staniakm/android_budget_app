@@ -82,8 +82,5 @@ dependencies {
     implementation libs.retrofit.gson
     implementation libs.okhttp.logging
 
-    //charts
-    implementation libs.mpandroidchart
-
     debugImplementation libs.compose.ui.test.manifest
 }

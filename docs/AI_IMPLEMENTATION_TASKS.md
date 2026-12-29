@@ -899,7 +899,7 @@ Keep access to the home server when targeting Android 17.
 
 ## TASK-60: Modernize the UI libraries (P3, optional)
 
-**Status:** TODO
+**Status:** IN PROGRESS. Chart part done: the donut is drawn on a Compose Canvas, MPAndroidChart and the JitPack repository are removed; unit tests, lint and 15 chart screen tests pass. Material 3 is not started.
 
 ### Goal
 Replace dependencies that no longer move forward.
