@@ -42,6 +42,7 @@ private object SystemBarsCallbacks : Application.ActivityLifecycleCallbacks {
     override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 private fun applyInsets(activity: Activity) {
     val window = activity.window
     // Without it the window may be panned under the keyboard instead of getting its insets.
@@ -49,6 +50,9 @@ private fun applyInsets(activity: Activity) {
 
     val night = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
+    // The system scrim of the 3-button bar may be light in the dark theme (seen on HyperOS),
+    // which hides the buttons. The app background behind the bar is enough contrast.
+    window.isNavigationBarContrastEnforced = false
     WindowCompat.getInsetsController(window, window.decorView).apply {
         isAppearanceLightStatusBars = false
         isAppearanceLightNavigationBars = !night

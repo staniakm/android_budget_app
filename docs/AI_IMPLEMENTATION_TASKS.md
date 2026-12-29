@@ -862,7 +862,7 @@ Current libraries: the app still uses releases from 2022 and earlier.
 
 ## TASK-58: Target SDK 36 (P2)
 
-**Status:** DONE. targetSdk 36; `config/SystemBars.kt` keeps every screen clear of the bars and keyboard on Android 15+. 347 screen tests pass on API 35. Not checked: rotation on a large screen, keyboard inside dialogs, dark theme, a real Android 16/17 device.
+**Status:** DONE. targetSdk 36; `config/SystemBars.kt` keeps every screen clear of the bars and keyboard on Android 15+. 347 screen tests (plus 4 for the navigation bar) pass on API 35. Main menu and account list checked on an Android 17 phone in the dark theme. Not checked: rotation on a large screen, keyboard inside dialogs, other screens on the phone.
 
 ### Goal
 Adapt to current platform behavior.
