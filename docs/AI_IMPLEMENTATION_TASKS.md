@@ -932,3 +932,19 @@ Catch regressions automatically and control what gets backed up.
 ## TASK-62: Cosmetic fixes seen on the phone (P3)
 
 **Status:** DONE. The delete background of media readings is drawn only during a swipe, the add media type dialog has space between title and field, and the status bar is `colorPrimaryVariant` on every screen again. 78 affected screen tests passed before the last dialog change, 7 dialog and media tests after it.
+
+## TASK-63: Make the chart readable (P3, later)
+
+**Status:** TODO
+
+### Goal
+It is hard to tell which part of the donut belongs to which category.
+
+### Scope
+- tapping a slice shows its category
+- tapping a legend row highlights its slice
+- neighbouring slices do not use colours that blend together
+
+### Acceptance criteria
+- The user can go from a slice to its category and from a category to its slice.
+- Neighbouring slices are easy to tell apart.
