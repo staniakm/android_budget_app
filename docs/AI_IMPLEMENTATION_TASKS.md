@@ -793,7 +793,7 @@ Version bumps usually have no test that fails first. Treat the existing tests as
 
 ## TASK-55: Remove legacy view code (P2)
 
-**Status:** TODO
+**Status:** DONE. Adapters, their layouts and tests, unused helpers, resources and dependencies removed; Jetifier off; compile, unit tests, android test compilation and lint pass.
 
 ### Goal
 Shrink the code that the toolchain migration has to carry.
