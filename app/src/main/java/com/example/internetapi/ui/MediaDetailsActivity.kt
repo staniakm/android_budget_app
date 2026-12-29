@@ -102,8 +102,6 @@ class MediaDetailsActivity : AppCompatActivity() {
 }
 
 private object MediaDetailsDefaults {
-    const val ScreenPadding = 12
-    const val ItemSpacing = 10
     const val CardPadding = 12
 }
 
@@ -226,9 +224,13 @@ internal fun MediaDetailsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(MediaDetailsDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(MediaDetailsDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                // Not said while a removal is pending, as it may still fail.
+                if (usageResource?.status == Status.SUCCESS && items.isEmpty() && removeId == null) {
+                    item { EmptyState("Brak odczytów. Dodaj pierwszy przyciskiem +.") }
+                }
                 itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                     val dismissState = rememberDismissState(
                         confirmStateChange = { state ->
@@ -314,7 +316,7 @@ internal fun MediaDetailsScreen(
                         showAddDialog = false
                     }
                 ) {
-                    Text(text = stringResource(id = R.string.ok))
+                    Text(text = stringResource(id = R.string.add_action))
                 }
             },
             dismissButton = {
@@ -332,7 +334,7 @@ private fun MediaUsageCard(
     previous: BigDecimal,
 ) {
     val change = item.meterRead.minus(previous)
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -25,6 +25,8 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.internetapi.R
 import com.example.internetapi.api.CategoryApiHelper
 import com.example.internetapi.api.MediaApiHelper
 import com.example.internetapi.config.formatMoney
@@ -61,7 +63,10 @@ import kotlin.math.abs
 private const val WAIT = 5_000L
 private const val ADD = "Dodaj"
 private const val MORE_ACTIONS = "Więcej"
-private const val NO_DATA = "Brak danych. Dodaj nowe."
+private const val NO_DATA = "Brak kategorii"
+private const val NO_PURCHASES = "Brak zakupów w tym miesiącu"
+private const val NO_MEDIA_TYPES = "Brak rodzajów mediów. Dodaj pierwszy przyciskiem +."
+private const val NO_READINGS = "Brak odczytów. Dodaj pierwszy przyciskiem +."
 private const val CHANGE = "Zmień kategorię"
 private const val CHOOSE = "Wybierz kategorię"
 private const val NOTE = "Przeniesie też wcześniejsze zakupy tego produktu."
@@ -317,6 +322,43 @@ class CategoryDetailsScreenLayoutTest {
         assertTrue(categories.changes.isEmpty())
     }
 
+    @Test
+    fun noPurchases_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { categories.detailsGate = it }
+        categories.details = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_PURCHASES).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.awaitText(NO_PURCHASES)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoPurchases() {
+        categories.detailsFailure = true
+        showScreen()
+
+        composeRule.awaitText("Nie udało się wczytać szczegółów kategorii")
+        composeRule.onNodeWithText(NO_PURCHASES).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedPurchases_comeWithoutTheEmptyText() {
+        openScreen()
+
+        composeRule.onNodeWithText(NO_PURCHASES).assertDoesNotExist()
+    }
+
+    private fun showScreen() {
+        val viewModel = CategoryViewModel(CategoryRepository(categories))
+        composeRule.setContent {
+            MaterialTheme { CategoryDetailsScreen(viewModel = viewModel, categoryId = 4, title = "Food") }
+        }
+        composeRule.waitUntil(WAIT) { categories.detailLoads > 0 }
+        composeRule.waitForIdle()
+    }
+
     private fun inDialog(text: String) = hasText(text) and hasAnyAncestor(isDialog())
 
     private fun inPopup(text: String) = hasText(text) and hasAnyAncestor(isPopup())
@@ -335,10 +377,7 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     private fun openScreen() {
-        val viewModel = CategoryViewModel(CategoryRepository(categories))
-        composeRule.setContent {
-            MaterialTheme { CategoryDetailsScreen(viewModel = viewModel, categoryId = 4, title = "Food") }
-        }
+        showScreen()
         composeRule.awaitText("Bread")
         composeRule.waitForIdle()
     }
@@ -364,6 +403,63 @@ class MediaScreenLayoutTest {
         composeRule.onNodeWithContentDescription(ADD).assertHasClickAction().performClick()
 
         composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).assertIsDisplayed()
+    }
+
+    @Test
+    fun addDialog_isConfirmedWithDodaj() {
+        showScreen()
+        composeRule.awaitText("Water")
+        composeRule.onNodeWithContentDescription(ADD).performClick()
+        composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Gas")
+
+        composeRule.onNode(hasText("OK") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        composeRule.onNode(hasText("Anuluj") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onNode(hasText(ADD) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+
+        composeRule.waitUntil(WAIT) { media.addedTypes.isNotEmpty() }
+        assertEquals(listOf(MediaTypeRequest("Gas")), media.addedTypes.toList())
+    }
+
+    @Test
+    fun noTypes_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { media.typesGate = it }
+        media.types = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_MEDIA_TYPES).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.awaitText(NO_MEDIA_TYPES)
+        composeRule.waitForIdle()
+        // A snackbar would be a second node with this text.
+        assertEquals(1, composeRule.onAllNodesWithText(NO_MEDIA_TYPES).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoTypes() {
+        media.typesFailure = true
+        showScreen()
+
+        composeRule.awaitText(
+            InstrumentationRegistry.getInstrumentation().targetContext
+                .getString(R.string.error_failed_load_media_types_data)
+        )
+        composeRule.onNodeWithText(NO_MEDIA_TYPES).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedTypes_comeWithoutTheEmptyText() {
+        showScreen()
+        composeRule.awaitText("Water")
+
+        composeRule.onNodeWithText(NO_MEDIA_TYPES).assertDoesNotExist()
+    }
+
+    private fun showScreen() {
+        val viewModel = MediaViewModel(MediaRepository(media))
+        composeRule.setContent { MaterialTheme { MediaScreen(viewModel = viewModel, onOpenDetails = {}) } }
+        composeRule.waitUntil(WAIT) { media.typeLoads > 0 }
+        composeRule.waitForIdle()
     }
 }
 
@@ -451,6 +547,68 @@ class MediaDetailsScreenLayoutTest {
         )
     }
 
+    @Test
+    fun addDialog_isConfirmedWithDodaj() {
+        openDialog()
+
+        composeRule.onNode(hasText("OK") and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        composeRule.onNode(hasText("Anuluj") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        composeRule.onNode(confirmButton()).assertHasClickAction()
+    }
+
+    @Test
+    fun noReadings_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { media.usagesGate = it }
+        media.usages = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.awaitText(NO_READINGS)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoReadings() {
+        media.usagesFailure = true
+        showScreen()
+
+        composeRule.awaitText("Load failed")
+        composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedReadings_comeWithoutTheEmptyText() {
+        openScreen()
+
+        composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+    }
+
+    @Test
+    fun removingTheLastReading_saysThereAreNone() {
+        media.usages = listOf(MediaUsage(3, 2026, 12, BigDecimal("130.5")))
+        openScreen()
+
+        composeRule.onNodeWithText("Grudzień 2026").performTouchInput { swipeLeft() }
+
+        composeRule.waitUntil(WAIT) { media.removed.isNotEmpty() }
+        composeRule.awaitText(NO_READINGS)
+        composeRule.onNodeWithText("Grudzień 2026").assertDoesNotExist()
+    }
+
+    @Test
+    fun failedRemovalOfTheLastReading_bringsItBackWithoutTheEmptyText() {
+        media.usages = listOf(MediaUsage(3, 2026, 12, BigDecimal("130.5")))
+        media.removeFailure = true
+        openScreen()
+
+        composeRule.onNodeWithText("Grudzień 2026").performTouchInput { swipeLeft() }
+
+        composeRule.awaitText("Remove failed")
+        composeRule.awaitText("Grudzień 2026")
+        composeRule.onNodeWithText(NO_READINGS).assertDoesNotExist()
+    }
+
     private fun usage(value: String) = "Zużycie: ${formatQuantity(BigDecimal(value))}"
 
     private fun reading(value: String) = "Odczyt: ${formatQuantity(BigDecimal(value))}"
@@ -458,8 +616,10 @@ class MediaDetailsScreenLayoutTest {
     private fun valueField() =
         composeRule.onNode(hasSetTextAction() and hasText("Odczyt") and hasAnyAncestor(isDialog()))
 
+    private fun confirmButton() = hasText(ADD) and hasClickAction() and hasAnyAncestor(isDialog())
+
     private fun confirm() {
-        composeRule.onNodeWithText("OK").performClick()
+        composeRule.onNode(confirmButton()).performClick()
         composeRule.waitForIdle()
     }
 
@@ -470,6 +630,12 @@ class MediaDetailsScreenLayoutTest {
     }
 
     private fun openScreen() {
+        showScreen()
+        composeRule.awaitText("Grudzień 2026")
+        composeRule.waitForIdle()
+    }
+
+    private fun showScreen() {
         val viewModel = MediaViewModel(MediaRepository(media))
         composeRule.setContent {
             MaterialTheme {
@@ -484,7 +650,7 @@ class MediaDetailsScreenLayoutTest {
                 )
             }
         }
-        composeRule.awaitText("Grudzień 2026")
+        composeRule.waitUntil(WAIT) { media.usageLoads > 0 }
         composeRule.waitForIdle()
     }
 }
@@ -518,14 +684,20 @@ private class FakeCategories : CategoryApiHelper {
     val changes = CopyOnWriteArrayList<AssortmentCategoryRequest>()
     private val moved = CopyOnWriteArrayList<Long>()
 
+    @Volatile var detailsFailure = false
+
+    /** Holds the loads of details until completed. */
+    @Volatile var detailsGate: CompletableDeferred<Unit>? = null
+    @Volatile var details = listOf(
+        CategoryDetails(1, "Bread", BigDecimal("4.20")),
+        CategoryDetails(2, "Milk", BigDecimal("3.10"))
+    )
+
     override suspend fun getCategoryDetails(categoryId: Int): Response<List<CategoryDetails>> {
         detailLoads += 1
-        return Response.success(
-            listOf(
-                CategoryDetails(1, "Bread", BigDecimal("4.20")),
-                CategoryDetails(2, "Milk", BigDecimal("3.10"))
-            ).filterNot { it.assortmentId in moved }
-        )
+        detailsGate?.await()
+        if (detailsFailure) return loadError()
+        return Response.success(details.filterNot { it.assortmentId in moved })
     }
 
     override suspend fun changeCategory(request: AssortmentCategoryRequest): Response<Assortment> {
@@ -539,23 +711,46 @@ private class FakeCategories : CategoryApiHelper {
 
 private class FakeMedia : MediaApiHelper {
     val added = CopyOnWriteArrayList<MediaRegisterRequest>()
+    val addedTypes = CopyOnWriteArrayList<MediaTypeRequest>()
     val removed = CopyOnWriteArrayList<Int>()
 
+    @Volatile var typeLoads = 0
+    @Volatile var typesFailure = false
+
+    /** Holds the loads of types until completed. */
+    @Volatile var typesGate: CompletableDeferred<Unit>? = null
+    @Volatile var types = listOf(MediaType(3, "Water"))
+
+    @Volatile var usageLoads = 0
+    @Volatile var usagesFailure = false
+    @Volatile var removeFailure = false
+
+    /** Holds the loads of readings until completed. */
+    @Volatile var usagesGate: CompletableDeferred<Unit>? = null
+
     /** Newest first, as the server sends them. */
-    private val usages = listOf(
+    @Volatile var usages = listOf(
         MediaUsage(3, 2026, 12, BigDecimal("130.5")),
         MediaUsage(2, 2026, 11, BigDecimal("110.0")),
         MediaUsage(1, 2026, 1, BigDecimal("100.0"))
     )
 
-    override suspend fun getMediaTypes(): Response<List<MediaType>> =
-        Response.success(listOf(MediaType(3, "Water")))
+    override suspend fun getMediaTypes(): Response<List<MediaType>> {
+        typeLoads += 1
+        typesGate?.await()
+        return if (typesFailure) loadError() else Response.success(types)
+    }
 
-    override suspend fun addNewMediaType(mediaTypeRequest: MediaTypeRequest): Response<MediaType> =
-        error("Not used by these tests")
+    override suspend fun addNewMediaType(mediaTypeRequest: MediaTypeRequest): Response<MediaType> {
+        addedTypes += mediaTypeRequest
+        return Response.success(MediaType(4, mediaTypeRequest.mediaName))
+    }
 
-    override suspend fun getMediaUsageByType(mediaTypeId: Int): Response<List<MediaUsage>> =
-        Response.success(usages)
+    override suspend fun getMediaUsageByType(mediaTypeId: Int): Response<List<MediaUsage>> {
+        usageLoads += 1
+        usagesGate?.await()
+        return if (usagesFailure) loadError() else Response.success(usages)
+    }
 
     override suspend fun addMediaUsageEntry(mediaUsageRequest: MediaRegisterRequest): Response<List<MediaUsage>> {
         added += mediaUsageRequest
@@ -564,6 +759,6 @@ private class FakeMedia : MediaApiHelper {
 
     override suspend fun removeMediaUsageItem(id: Int): Response<Void> {
         removed += id
-        return Response.success(null)
+        return if (removeFailure) loadError() else Response.success(null)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -73,10 +74,10 @@ class MainScreenTest {
     }
 
     @Test
-    fun menu_hasTitleAndTilesInTwoColumnsWithSettingsAtTheBottom() {
+    fun menu_hasTilesInTwoColumnsAndNoHeading() {
         show()
 
-        composeRule.onNodeWithText("Menu").assertIsDisplayed()
+        composeRule.onNodeWithText("Menu").assertDoesNotExist()
         val tiles = ENTRIES.map {
             composeRule.onNodeWithText(it).performScrollTo().assertHasClickAction()
             it
@@ -91,22 +92,31 @@ class MainScreenTest {
         }
         assertEquals("Left column", 1, tiles.filterIndexed { i, _ -> i % 2 == 0 }.map { it.left }.distinct().size)
         assertEquals("Right column", 1, tiles.filterIndexed { i, _ -> i % 2 == 1 }.map { it.left }.distinct().size)
+    }
 
-        composeRule.onNodeWithText("Zarządzanie").performScrollTo()
-        val last = composeRule.onNodeWithText("Zarządzanie").getUnclippedBoundsInRoot()
-        val settings = composeRule.onNodeWithText("Ustawienia").assertIsDisplayed().getUnclippedBoundsInRoot()
-        assertTrue(last.bottom <= settings.top)
+    @Test
+    fun topBar_hasTheTitleAndTheSettingsIconAboveTheContent() {
+        show()
+
+        val title = composeRule.onNodeWithText(TITLE).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val settings = composeRule.onNodeWithContentDescription(SETTINGS)
+            .assertIsDisplayed().assertHasClickAction().getUnclippedBoundsInRoot()
+        val summary = composeRule.onNodeWithText("Saldo kont").getUnclippedBoundsInRoot()
+        assertTrue("Title above the summary", title.bottom <= summary.top)
+        assertTrue("Settings above the summary", settings.bottom <= summary.top)
+        assertTrue("Settings right of the title", title.right <= settings.left)
+        // The former button at the bottom had the text.
+        composeRule.onNodeWithText(SETTINGS).assertDoesNotExist()
     }
 
     @Test
     fun tiles_openTheirScreens() {
         show()
 
-        (ENTRIES + "Ustawienia").forEach {
-            val node = composeRule.onNodeWithText(it)
-            if (it != "Ustawienia") node.performScrollTo()
-            node.assertIsEnabled().performClick()
+        ENTRIES.forEach {
+            composeRule.onNodeWithText(it).performScrollTo().assertIsEnabled().performClick()
         }
+        composeRule.onNodeWithContentDescription(SETTINGS).assertIsEnabled().performClick()
 
         assertEquals(
             listOf(
@@ -233,7 +243,11 @@ class MainScreenTest {
 
         composeRule.onNodeWithText("Saldo kont").assertDoesNotExist()
         composeRule.onNodeWithText("Konta").assertDoesNotExist()
-        composeRule.onNodeWithText("Ustawienia").assertIsDisplayed()
+        composeRule.onNodeWithText(TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText("Menu").assertDoesNotExist()
+        composeRule.onNodeWithText(SETTINGS).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(SETTINGS).assertIsDisplayed().performClick()
+        assertEquals(listOf(SettingsActivity::class.java.name), started)
         assertEquals(0, accounts.loads)
     }
 
@@ -301,6 +315,8 @@ class MainScreenTest {
 
     private companion object {
         const val TIMEOUT = 5_000L
+        const val TITLE = "Finanse"
+        const val SETTINGS = "Ustawienia"
         val ENTRIES = listOf("Konta", "Lokaty", "Obligacje", "Budżet", "Wykresy", "Media", "Zarządzanie")
     }
 }

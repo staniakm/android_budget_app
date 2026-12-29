@@ -44,8 +44,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 internal object InvestmentDefaults {
-    val ScreenPadding = 16.dp
-    val ItemSpacing = 12.dp
+    val ScreenPadding = AppSpacing.Screen
+    val ItemSpacing = AppSpacing.Item
     val CardPadding = 16.dp
     val LineSpacing = 6.dp
     val FabSpace = 88.dp
@@ -78,7 +78,7 @@ internal fun <T> InvestmentList(
         verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
     ) {
         if (items != null && items.isEmpty()) {
-            item { Text(text = stringResource(id = emptyMessage)) }
+            item { EmptyState(stringResource(id = emptyMessage)) }
         }
         items(items.orEmpty(), key = key) { card(it) }
     }
@@ -86,7 +86,7 @@ internal fun <T> InvestmentList(
 
 @Composable
 internal fun InvestmentCard(content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

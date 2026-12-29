@@ -259,7 +259,7 @@ class BudgetScreenLayoutTest {
         const val TIMEOUT = 5_000L
         const val FOOD = "Food"
         const val FUEL = "Fuel"
-        const val EMPTY = "Brak danych. Dodaj nowe."
+        const val EMPTY = "Brak budżetu na ten miesiąc"
         const val LOAD_ERROR = "Nie udało się wczytać budżetu"
     }
 }

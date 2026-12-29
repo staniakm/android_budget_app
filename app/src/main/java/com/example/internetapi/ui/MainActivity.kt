@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material.TopAppBar
+import androidx.compose.material.IconButton
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
@@ -120,10 +122,17 @@ internal fun MainScreen(
     }
 
     Scaffold(
-        bottomBar = {
-            BottomSettingsBar {
-                context.startActivity(Intent(context, SettingsActivity::class.java))
-            }
+        topBar = {
+            TopAppBar(
+                title = { Text(text = stringResource(id = R.string.app_name)) },
+                // The same colour as the action bar of the other screens.
+                backgroundColor = with(MaterialTheme.colors) { if (isLight) primary else background },
+                actions = {
+                    IconButton(onClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) }) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Ustawienia")
+                    }
+                }
+            )
         }
     ) { innerPadding ->
         val scrollState = rememberScrollState()
@@ -135,11 +144,6 @@ internal fun MainScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Menu",
-                style = MaterialTheme.typography.h5
-            )
-
             if (!showMainMenu) {
                 Text(
                     text = "Ustaw adres serwera w Ustawieniach, aby odblokować menu.",
@@ -211,7 +215,7 @@ private fun MenuSummary(accountViewModel: AccountViewModel) {
     }
 
     val month = MonthSelector.month
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -231,62 +235,22 @@ private fun MenuSummary(accountViewModel: AccountViewModel) {
 }
 
 @Composable
-private fun BottomSettingsBar(
-    onClick: () -> Unit
-) {
-    Surface(elevation = 8.dp) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MenuCard(
-                title = "Ustawienia",
-                icon = rememberVectorPainter(Icons.Filled.Settings),
-                contentPadding = 14.dp,
-                horizontal = true,
-                onClick = onClick
-            )
-        }
-    }
-}
-
-@Composable
 private fun MenuCard(
     title: String,
     icon: Painter,
     modifier: Modifier = Modifier,
-    contentPadding: Dp = 16.dp,
-    horizontal: Boolean = false,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = 6.dp
-    ) {
-        val content = @Composable {
+    AppCard(modifier = modifier, onClick = onClick) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             // Decorative, the title names the tile.
             Icon(painter = icon, contentDescription = null, tint = MaterialTheme.colors.primary)
             Text(text = title, style = MaterialTheme.typography.subtitle1)
-        }
-        if (horizontal) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(contentPadding),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) { content() }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(contentPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) { content() }
         }
     }
 }

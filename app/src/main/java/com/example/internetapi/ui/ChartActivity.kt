@@ -146,12 +146,12 @@ internal fun ChartScreen(viewModel: BudgetViewModel) {
 
             Box(modifier = Modifier.fillMaxSize()) {
                 if (slices != null && slices.isEmpty()) {
-                    Text(text = "Brak wydatków w tym miesiącu", modifier = Modifier.padding(16.dp))
+                    EmptyState("Brak wydatków w tym miesiącu")
                 } else if (slices != null) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        contentPadding = PaddingValues(AppSpacing.Screen),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
                     ) {
                         item { Donut(slices) }
                         itemsIndexed(slices) { index, slice -> LegendRow(slice, sliceColor(index)) }
@@ -213,7 +213,7 @@ private fun Donut(slices: List<ChartSlice>) {
 
 @Composable
 private fun LegendRow(slice: ChartSlice, color: androidx.compose.ui.graphics.Color) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 3.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

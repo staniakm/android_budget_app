@@ -387,11 +387,11 @@ internal fun AccountDetailsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     // The bottom space keeps the last operation above the floating button.
-                    contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(start = AppSpacing.Screen, top = AppSpacing.Screen, end = AppSpacing.Screen, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
                 ) {
                     item {
-                        Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+                        AppCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -428,7 +428,7 @@ internal fun AccountDetailsScreen(
 
                     if (operationsResource?.status == Status.SUCCESS && operations.isEmpty()) {
                         item {
-                            Text(text = stringResource(id = R.string.operations_empty))
+                            EmptyState(stringResource(id = R.string.operations_empty))
                         }
                     }
 

@@ -22,7 +22,7 @@ internal fun EntryRow(
     amountColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Card(modifier = modifier.fillMaxWidth(), elevation = 3.dp) {
+    AppCard(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

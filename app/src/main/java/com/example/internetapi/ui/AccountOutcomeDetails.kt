@@ -210,11 +210,11 @@ internal fun AccountOutcomeDetailsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         // The label is above the sum, so it does not wrap with a large system font.
                         Column(
                             modifier = Modifier
@@ -232,6 +232,10 @@ internal fun AccountOutcomeDetailsScreen(
                             )
                         }
                     }
+                }
+
+                if (invoicesResource?.status == Status.SUCCESS && invoices.isEmpty()) {
+                    item { EmptyState("Brak wydatków w tym miesiącu") }
                 }
 
                 // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.

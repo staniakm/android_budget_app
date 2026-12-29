@@ -81,8 +81,6 @@ class BudgetActivity : AppCompatActivity() {
 }
 
 private object BudgetDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 16
     const val CardInnerSpacing = 10
 }
@@ -209,8 +207,8 @@ internal fun BudgetScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(BudgetDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(BudgetDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 if (budgetsResource?.status == Status.LOADING) {
                     item {
@@ -220,7 +218,7 @@ internal fun BudgetScreen(
                     }
                 } else if (budget != null && displayedBudgets.isEmpty()) {
                     item {
-                        Text(text = "Brak danych. Dodaj nowe.")
+                        EmptyState("Brak budżetu na ten miesiąc")
                     }
                 }
 
@@ -242,11 +240,10 @@ private fun BudgetTotals(
     totalSpend: String,
     onRecalculate: () -> Unit
 ) {
-    Card(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, top = 12.dp, end = 12.dp),
-        elevation = 6.dp
+            .padding(start = 12.dp, top = 12.dp, end = 12.dp)
     ) {
         Column(modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) {
             Row(
@@ -280,12 +277,7 @@ private fun MonthBudgetCard(
     val spendIsOverPlanned = budget.spent > budget.planned
     val progressColor = if (spendIsOverPlanned) outcomeColor() else MaterialTheme.colors.primary
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = 3.dp
-    ) {
+    AppCard(onClick = onClick) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

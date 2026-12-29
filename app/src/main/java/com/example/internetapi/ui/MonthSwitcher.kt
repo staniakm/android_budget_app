@@ -48,7 +48,7 @@ fun UnifiedMonthSwitcher(
     onCurrent: () -> Unit,
     onNext: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 4.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

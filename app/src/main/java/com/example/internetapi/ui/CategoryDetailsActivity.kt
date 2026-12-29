@@ -89,8 +89,6 @@ class CategoryDetailsActivity : AppCompatActivity() {
 }
 
 private object CategoryDetailsDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 16
     const val CardInnerSpacing = 10
 }
@@ -161,9 +159,12 @@ internal fun CategoryDetailsScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(CategoryDetailsDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(CategoryDetailsDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                if (detailsResource?.status == Status.SUCCESS && items.isEmpty()) {
+                    item { EmptyState("Brak zakupów w tym miesiącu") }
+                }
                 items(items, key = { it.assortmentId }) { detail ->
                     CategoryDetailCard(
                         detail = detail,

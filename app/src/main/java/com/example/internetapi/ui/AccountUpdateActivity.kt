@@ -18,7 +18,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.TextField
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,7 +136,7 @@ private fun AccountUpdateScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            TextField(
+            OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -145,7 +145,7 @@ private fun AccountUpdateScreen(
                 singleLine = true
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TextField(
+            OutlinedTextField(
                 value = moneyText,
                 onValueChange = { moneyText = it },
                 modifier = Modifier.fillMaxWidth(),

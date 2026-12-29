@@ -90,8 +90,6 @@ class AccountActivity : AppCompatActivity() {
 }
 
 private object AccountDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 16
     const val CardInnerSpacing = 10
 }
@@ -162,13 +160,16 @@ internal fun AccountScreen(
 
             BoxedBody(
                 isLoading = accountsResource?.status == Status.LOADING,
-                contentPadding = PaddingValues(AccountDefaults.ScreenPadding.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen)
             ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(0.dp),
-                    verticalArrangement = Arrangement.spacedBy(AccountDefaults.ItemSpacing.dp)
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
                 ) {
+                    if (accountsResource?.status == Status.SUCCESS && items.isEmpty()) {
+                        item { EmptyState("Brak kont") }
+                    }
                     items(items) { account ->
                         AccountCard(
                             account = account,
@@ -211,12 +212,7 @@ private fun AccountCard(
     onOpenDetails: () -> Unit,
     onEdit: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpenDetails),
-        elevation = 6.dp
-    ) {
+    AppCard(onClick = onOpenDetails) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

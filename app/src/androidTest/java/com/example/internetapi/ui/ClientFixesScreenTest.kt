@@ -96,6 +96,9 @@ private const val TIMEOUT = 5_000L
 private const val ACCOUNT_ID = 2
 private const val ACTIONS = "Dodaj"
 private const val MORE = "Więcej"
+private const val NO_ACCOUNTS = "Brak kont"
+private const val NO_INCOMES = "Brak przychodów w tym miesiącu"
+private const val NO_EXPENSES = "Brak wydatków w tym miesiącu"
 
 /** Opens the menu of the floating button of the account details and picks one action. */
 private fun ComposeContentTestRule.chooseAction(label: String) {
@@ -1237,7 +1240,41 @@ class ClientFixesAccountListMonthTest {
         assertEquals(0, MonthSelector.month)
     }
 
+    @Test
+    fun noAccounts_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { accounts.gate = it }
+        accounts.accounts = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_ACCOUNTS).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(NO_ACCOUNTS)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoAccounts() {
+        accounts.failure = true
+        showScreen()
+
+        composeRule.waitForText("Coś poszło nie tak")
+        composeRule.onNodeWithText(NO_ACCOUNTS).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedAccounts_comeWithoutTheEmptyText() {
+        openScreen()
+
+        composeRule.onNodeWithText(NO_ACCOUNTS).assertDoesNotExist()
+    }
+
     private fun openScreen() {
+        showScreen()
+        composeRule.waitForText("Main")
+        composeRule.waitForIdle()
+    }
+
+    private fun showScreen() {
         val viewModel = AccountViewModel(AccountRepository(accounts))
         composeRule.runOnUiThread { lifecycle.move(Lifecycle.State.RESUMED) }
         composeRule.setContent {
@@ -1245,7 +1282,7 @@ class ClientFixesAccountListMonthTest {
                 MaterialTheme { AccountScreen(viewModel = viewModel, onOpenDetails = {}, onOpenEdit = { _, _ -> }) }
             }
         }
-        composeRule.waitForText("Main")
+        composeRule.waitUntil(TIMEOUT) { accounts.loads > 0 }
         composeRule.waitForIdle()
     }
 }
@@ -1785,10 +1822,43 @@ class ClientFixesIncomeListTest {
         composeRule.onNodeWithText("2026-11-30", substring = true).assertDoesNotExist()
     }
 
+    @Test
+    fun noIncomes_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { accounts.incomesGate = it }
+        accounts.incomes = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_INCOMES).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(NO_INCOMES)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoIncomes() {
+        accounts.incomesFailure = true
+        showScreen()
+
+        composeRule.waitForText("Incomes failed")
+        composeRule.onNodeWithText(NO_INCOMES).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedIncomes_comeWithoutTheEmptyText() {
+        openScreen()
+
+        composeRule.onNodeWithText(NO_INCOMES).assertDoesNotExist()
+    }
+
     private fun income(id: Long, date: String, description: String, value: String) =
         AccountIncome(id, "Main", BigDecimal(value), date, description)
 
     private fun openScreen() {
+        showScreen()
+        composeRule.waitForText("Salary")
+    }
+
+    private fun showScreen() {
         val viewModel = AccountViewModel(AccountRepository(accounts))
         composeRule.setContent {
             MaterialTheme {
@@ -1801,7 +1871,8 @@ class ClientFixesIncomeListTest {
                 )
             }
         }
-        composeRule.waitForText("Salary")
+        composeRule.waitUntil(TIMEOUT) { accounts.incomeLoads > 0 }
+        composeRule.waitForIdle()
     }
 }
 
@@ -1946,6 +2017,34 @@ class ClientFixesOutcomeListTest {
         assertEquals(emptyList<Triple<Long, String?, String>>(), opened.toList())
     }
 
+    @Test
+    fun noExpenses_isSaidOnlyOnceTheyAreLoaded() {
+        val gate = CompletableDeferred<Unit>().also { accounts.invoicesGate = it }
+        accounts.invoices = emptyList()
+        showScreen()
+        composeRule.onNodeWithText(NO_EXPENSES).assertDoesNotExist()
+
+        gate.complete(Unit)
+
+        composeRule.waitForText(NO_EXPENSES)
+    }
+
+    @Test
+    fun failedLoad_doesNotSayThereAreNoExpenses() {
+        accounts.invoicesFailure = true
+        showScreen()
+
+        composeRule.waitForText("Invoices failed")
+        composeRule.onNodeWithText(NO_EXPENSES).assertDoesNotExist()
+    }
+
+    @Test
+    fun loadedExpenses_comeWithoutTheEmptyText() {
+        openScreen(invoice(1, "2026-12-28", "Groceries"))
+
+        composeRule.onNodeWithText(NO_EXPENSES).assertDoesNotExist()
+    }
+
     private fun chooseForSecondRow(action: String) {
         composeRule.onAllNodesWithContentDescription(MORE)[1].performClick()
         composeRule.onNodeWithText(action).performClick()
@@ -1957,6 +2056,12 @@ class ClientFixesOutcomeListTest {
 
     private fun openScreen(vararg items: AccountInvoice) {
         accounts.invoices = items.toList()
+        showScreen()
+        composeRule.waitForText(items.first().name)
+        composeRule.waitForIdle()
+    }
+
+    private fun showScreen() {
         val accountViewModel = AccountViewModel(AccountRepository(accounts))
         val invoiceViewModel = InvoiceViewModel(InvoiceRepository(invoices))
         composeRule.setContent {
@@ -1974,7 +2079,7 @@ class ClientFixesOutcomeListTest {
                 )
             }
         }
-        composeRule.waitForText(items.first().name)
+        composeRule.waitUntil(TIMEOUT) { accounts.invoiceLoads > 0 }
         composeRule.waitForIdle()
     }
 
@@ -2393,12 +2498,30 @@ private class ClientFixesAccounts : AccountApiHelper {
         return Response.success(emptyList())
     }
 
-    override suspend fun getAccountInvoices(accountId: Int): Response<List<AccountInvoice>> =
-        Response.success(invoices)
+    @Volatile var invoiceLoads = 0
+    @Volatile var invoicesFailure = false
+
+    /** Holds the loads of expenses until completed. */
+    @Volatile var invoicesGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getAccountInvoices(accountId: Int): Response<List<AccountInvoice>> {
+        invoiceLoads += 1
+        invoicesGate?.await()
+        return if (invoicesFailure) serverError() else Response.success(invoices)
+    }
 
     @Volatile var incomes = emptyList<AccountIncome>()
+    @Volatile var incomeLoads = 0
+    @Volatile var incomesFailure = false
 
-    override suspend fun getAccountIncome(accountId: Int): Response<List<AccountIncome>> = Response.success(incomes)
+    /** Holds the loads of incomes until completed. */
+    @Volatile var incomesGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun getAccountIncome(accountId: Int): Response<List<AccountIncome>> {
+        incomeLoads += 1
+        incomesGate?.await()
+        return if (incomesFailure) serverError() else Response.success(incomes)
+    }
     val transfers = CopyOnWriteArrayList<TransferMoneyRequest>()
 
     override suspend fun transferMoney(request: TransferMoneyRequest): Response<UpdateAccountResponse> {

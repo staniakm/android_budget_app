@@ -20,8 +20,6 @@
 
 - Main implementation task plan: `docs/AI_IMPLEMENTATION_TASKS.md`
 - Tech debt review: `docs/TECH_DEBT_REVIEW.md`
-- Trello skill guide: `docs/TRELLO_AGENT_SKILL.md`
-- Trello end-to-end examples: `docs/TRELLO_AGENT_SKILL_EXAMPLES.md`
 
 ## Explicit User Rules (Must Follow)
 
@@ -46,18 +44,10 @@
   - Before starting any production change, verify whether the target behavior is covered by tests.
   - If coverage is missing for the changed behavior, add or update tests first (test-first approach) before implementing production code changes.
 
-- Task and Trello process:
-  - Every new implementation must be based on an existing Trello task/card.
-  - If a task does not exist on Trello, define/create it before starting implementation.
-  - Move the Trello card to `IN PROGRESS` when implementation starts.
-  - Move the Trello card to `TESTING` when implementation is complete and ready for validation.
-  - Move the Trello card to `DONE` only after validation passes and the result is accepted.
-  - For tasks of type `BUG-*`, always add an explicit Root Cause Analysis (RCA) section to the Trello task description.
-
-- Trello workflow alignment:
-  - Board flow is `TODO -> IN PROGRESS -> TESTING -> DONE`.
-  - Keep Trello card status synchronized with implementation progress.
-  - Add status comments in format: `STATUS: <...> | TASK: <...> | NEXT/RESULT: <...>`.
+- Task process:
+  - Trello is not used. Do not create, update or read Trello cards.
+  - Record every new implementation task in `docs/AI_IMPLEMENTATION_TASKS.md` and keep its status there.
+  - For tasks of type `BUG-*`, always add an explicit Root Cause Analysis (RCA) section to the task entry.
 
 - Compose state pattern:
   - Use shared `observeResource(liveData)` helper for `LiveData<Resource<T>>?` observation in composables.

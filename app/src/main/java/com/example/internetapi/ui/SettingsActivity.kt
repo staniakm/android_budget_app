@@ -16,7 +16,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.TextField
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +70,7 @@ private fun SettingsScreen(
     ) {
         Text(text = stringResource(id = R.string.host_api_url))
         Spacer(modifier = Modifier.height(12.dp))
-        TextField(
+        OutlinedTextField(
             value = hostAddress,
             onValueChange = { hostAddress = it },
             modifier = Modifier.fillMaxWidth(),

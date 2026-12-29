@@ -2,6 +2,7 @@
 
 - JDK 17: `export JAVA_HOME='C:\Users\Mariusz\.jdks\corretto-17.0.11'`.
 - No Git commands that change anything. The main session commits where AGENTS.md allows it.
+- Run only the tests the change touches. Never run the full screen test set; for a small change run the single affected class or method.
 - Emulator only: AVD `Medium_Phone_API_35` as `emulator-5554`. A physical phone may be attached: never touch it. No Gradle `connected*` or `install*` tasks.
 - The default server address is PRODUCTION. Set `hostAddress` before the first app launch.
 - Roles: the test author edits only `app/src/test` and `app/src/androidTest`; the implementation author edits only `app/src/main`; the UI verifier edits nothing.

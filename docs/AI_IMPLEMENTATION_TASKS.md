@@ -758,3 +758,11 @@ Status: DONE. Chosen dates in deposit and bond forms are shown in Polish; JVM an
 ## TASK-49
 
 Status: DONE. The change-category dialog lists all categories (GET category/all), falling back to the used ones on an older server; JVM and category screen tests pass. Backend endpoint is on the local API only.
+
+## TASK-50
+
+Status: DONE. Main menu with an app bar and a settings icon, shared empty state and card style, outlined fields, "Dodaj" in the media dialogs; JVM and affected screen tests (113) pass.
+
+## TASK-51
+
+Status: POSTPONED (2026-12-29). Show a lasting load error with a "Spróbuj ponownie" button instead of a disappearing snackbar, styled like the empty state. Today a failed load (for example the category screen) leaves an empty screen and no way to retry.

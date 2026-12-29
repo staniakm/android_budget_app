@@ -82,7 +82,7 @@
     <string name="content_desc_delete_invoice">Usuń paragon</string>
     <string name="error_failed_load_account_income">Nie udało się wczytać przychodów</string>
     <string name="error_invalid_price_or_amount">Nieprawidłowa cena lub ilość</string>
-    <string name="empty_state_no_data">Brak danych. Dodaj nowe.</string>
+    <string name="empty_state_no_data">Brak rodzajów mediów. Dodaj pierwszy przyciskiem +.</string>
     <string name="dialog_title_add_new_media_type">Dodaj nowy rodzaj mediów</string>
     <string name="error_failed_load_media_types_data">Nie udało się wczytać rodzajów mediów</string>
     <string name="error_failed_add_new_media_with_name">Nie udało się dodać: %1$s</string>

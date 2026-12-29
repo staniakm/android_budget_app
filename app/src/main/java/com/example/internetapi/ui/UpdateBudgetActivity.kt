@@ -94,8 +94,6 @@ class UpdateBudgetActivity : AppCompatActivity() {
 }
 
 private object UpdateBudgetDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 14
 }
 
@@ -152,8 +150,8 @@ internal fun UpdateBudgetScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(UpdateBudgetDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(UpdateBudgetDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 item {
                     BudgetHeader(
@@ -235,10 +233,7 @@ private fun BudgetHeader(
     budget: MonthBudget,
     onEditPlanned: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = 6.dp
-    ) {
+    AppCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

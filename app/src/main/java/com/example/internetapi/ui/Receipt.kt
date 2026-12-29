@@ -18,7 +18,7 @@ import java.math.BigDecimal
 /** A bought product: what, how much in total, and how it was counted. */
 @Composable
 internal fun ProductRow(name: String, total: BigDecimal, quantity: BigDecimal, price: BigDecimal, discount: BigDecimal) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 3.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -42,7 +42,7 @@ internal fun ProductRow(name: String, total: BigDecimal, quantity: BigDecimal, p
 @Composable
 internal fun ReceiptHeader(shopName: String?, date: String?, total: BigDecimal?) {
     if (shopName.isNullOrBlank() && date == null && total == null) return
-    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             if (!shopName.isNullOrBlank()) {
                 Text(text = shopName, style = MaterialTheme.typography.h6)

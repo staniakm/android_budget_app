@@ -93,8 +93,8 @@ internal fun InvoiceDetailsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 item {
                     val total = items.takeIf { it.isNotEmpty() }?.sumOf { it.totalPrice }
@@ -103,7 +103,7 @@ internal fun InvoiceDetailsScreen(
 
                 if (!isLoading && items.isEmpty()) {
                     item {
-                        Text(text = "Brak pozycji", style = MaterialTheme.typography.body1)
+                        EmptyState("Brak pozycji")
                     }
                 } else {
                     items(items, key = { it.invoiceItemId }) { detail ->

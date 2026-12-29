@@ -42,8 +42,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
 private object CategoryDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 16
     const val CardInnerSpacing = 10
 }
@@ -128,11 +126,11 @@ internal fun CategoryScreen(
             val items = categoriesResource?.data ?: emptyList()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(CategoryDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(CategoryDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 if (items.isEmpty() && categoriesResource?.status == Status.SUCCESS) {
-                    item { Text(text = "Brak danych. Dodaj nowe.") }
+                    item { EmptyState("Brak kategorii") }
                 }
 
                 items(items) { category ->
@@ -148,12 +146,7 @@ private fun CategoryCard(
     category: Category,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = 3.dp
-    ) {
+    AppCard(onClick = onClick) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

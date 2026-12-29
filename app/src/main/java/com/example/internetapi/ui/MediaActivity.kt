@@ -27,7 +27,7 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
-import androidx.compose.material.TextField
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -156,16 +156,11 @@ internal fun MediaScreen(
             val items = mediaTypesResource?.data ?: emptyList()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 if (items.isEmpty() && mediaTypesResource?.status == Status.SUCCESS) {
-                    item {
-                        Text(
-                            text = emptyStateNoDataMessage,
-                            style = MaterialTheme.typography.body1
-                        )
-                    }
+                    item { EmptyState(emptyStateNoDataMessage) }
                 } else {
                     items(items) { mediaType ->
                         MediaTypeCard(mediaType = mediaType, onClick = { onOpenDetails(mediaType) })
@@ -180,7 +175,7 @@ internal fun MediaScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text(text = addNewMediaTypeTitle) },
             text = {
-                TextField(
+                OutlinedTextField(
                     value = newMediaName,
                     onValueChange = { newMediaName = it },
                     modifier = Modifier.fillMaxWidth(),
@@ -197,7 +192,7 @@ internal fun MediaScreen(
                         showAddDialog = false
                     }
                 ) {
-                    Text(text = stringResource(id = R.string.ok))
+                    Text(text = stringResource(id = R.string.add_action))
                 }
             },
             dismissButton = {
@@ -214,12 +209,7 @@ private fun MediaTypeCard(
     mediaType: MediaType,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = 6.dp
-    ) {
+    AppCard(onClick = onClick) {
         Text(
             text = mediaType.name,
             modifier = Modifier

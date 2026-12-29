@@ -72,8 +72,6 @@ class AccountIncomeDetails : AppCompatActivity() {
 }
 
 private object AccountIncomeDetailsDefaults {
-    const val ScreenPadding = 16
-    const val ItemSpacing = 12
     const val CardPadding = 14
 }
 
@@ -114,11 +112,11 @@ internal fun AccountIncomeDetailsScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(AccountIncomeDetailsDefaults.ScreenPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(AccountIncomeDetailsDefaults.ItemSpacing.dp)
+                contentPadding = PaddingValues(AppSpacing.Screen),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth(), elevation = 6.dp) {
+                    AppCard(modifier = Modifier.fillMaxWidth()) {
                         // The label is above the sum, so it does not wrap with a large system font.
                         Column(
                             modifier = Modifier
@@ -136,6 +134,10 @@ internal fun AccountIncomeDetailsScreen(
                             )
                         }
                     }
+                }
+
+                if (incomeResource?.status == Status.SUCCESS && items.isEmpty()) {
+                    item { EmptyState("Brak przychodów w tym miesiącu") }
                 }
 
                 // Dates are yyyy-MM-dd, so they sort as text. The server order is kept within a day.
