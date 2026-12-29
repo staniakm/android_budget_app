@@ -252,14 +252,17 @@ internal fun MediaDetailsScreen(
                         state = dismissState,
                         directions = setOf(DismissDirection.EndToStart, DismissDirection.StartToEnd),
                         background = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color(0xFFFFE0E0))
-                                    .padding(16.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                Text(text = "Usuń", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
+                            // Not at rest: it would show through the rounded corners of the card.
+                            if (dismissState.dismissDirection != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFFFFE0E0))
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(text = "Usuń", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
+                                }
                             }
                         },
                         dismissContent = {

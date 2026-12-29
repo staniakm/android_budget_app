@@ -4,11 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -59,15 +57,12 @@ private fun applyInsets(activity: Activity) {
     }
 
     val content = activity.findViewById<ViewGroup>(android.R.id.content)
-    // The theme's status bar colour is ignored, so it is painted behind the padded content.
-    val statusBarStrip = ColorDrawable(
+    content.setBackgroundColor(activity.themeColor(android.R.attr.colorBackground))
+    // The theme's status bar colour is ignored, so it is drawn over the window, action bar included.
+    val statusBar = ColorDrawable(
         activity.themeColor(com.google.android.material.R.attr.colorPrimaryVariant)
     )
-    val background = LayerDrawable(
-        arrayOf(ColorDrawable(activity.themeColor(android.R.attr.colorBackground)), statusBarStrip)
-    )
-    background.setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
-    content.background = background
+    window.decorView.overlay.add(statusBar)
 
     ViewCompat.setOnApplyWindowInsetsListener(content) { view: View, insets ->
         val root = ViewCompat.getRootWindowInsets(view) ?: insets
@@ -75,7 +70,7 @@ private fun applyInsets(activity: Activity) {
             WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
         )
         val keyboard = root.getInsets(WindowInsetsCompat.Type.ime())
-        background.setLayerHeight(1, bars.top)
+        statusBar.setBounds(0, 0, window.decorView.width.takeIf { it > 0 } ?: Int.MAX_VALUE, bars.top)
         view.setPadding(
             bars.left,
             bars.top + activity.actionBarHeight(),

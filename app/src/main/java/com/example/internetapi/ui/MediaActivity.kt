@@ -169,14 +169,18 @@ internal fun MediaScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text(text = addNewMediaTypeTitle) },
+            // Title and field together: the title slot is placed by text baselines, which makes
+            // a field without a text of its own overlap the title.
             text = {
-                OutlinedTextField(
-                    value = newMediaName,
-                    onValueChange = { newMediaName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
+                Column {
+                    Text(text = addNewMediaTypeTitle, style = MaterialTheme.typography.subtitle1)
+                    OutlinedTextField(
+                        value = newMediaName,
+                        onValueChange = { newMediaName = it },
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        singleLine = true
+                    )
+                }
             },
             confirmButton = {
                 TextButton(
