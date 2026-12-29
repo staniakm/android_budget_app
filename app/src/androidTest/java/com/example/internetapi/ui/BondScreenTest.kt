@@ -5,8 +5,8 @@ import android.view.View
 import android.widget.DatePicker
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.lightColors
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -1766,7 +1766,7 @@ class BondScreenTest {
         composeRule.onNodeWithText(message)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         // The default theme of the tested screen.
-        assertEquals(lightColors().error, layouts.single().layoutInput.style.color)
+        assertEquals(lightColorScheme().error, layouts.single().layoutInput.style.color)
         val prefix = context.getString(R.string.bond_missing_rates, "|").substringBefore("|")
         assertFalse(cardTexts("OTS0202").any { it.startsWith(prefix) })
     }

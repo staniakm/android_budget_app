@@ -1,7 +1,7 @@
 package com.example.internetapi.ui
 
 import android.view.KeyEvent
-import androidx.compose.material.MaterialTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert

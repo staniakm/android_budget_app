@@ -91,6 +91,8 @@ class SwipeBackgroundTest {
             // Taken back before the finger is lifted, so nothing is dismissed.
             card.performTouchInput {
                 moveBy(Offset(-distance, 0f))
+                // At rest when lifted, so the way back is not read as a fling.
+                advanceEventTime(500)
                 up()
             }
             composeRule.waitForIdle()
