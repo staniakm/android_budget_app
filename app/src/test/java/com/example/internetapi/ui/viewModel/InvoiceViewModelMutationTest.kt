@@ -143,7 +143,7 @@ class InvoiceViewModelMutationTest {
         val values = mutableListOf<Resource<T>>()
         val latch = CountDownLatch(1)
         val observer = object : Observer<Resource<T>> {
-            override fun onChanged(value: Resource<T>?) {
+            override fun onChanged(value: Resource<T>) {
                 if (value != null) {
                     values += value
                     if (value.status == target) {

@@ -70,7 +70,7 @@ class BudgetScreenLayoutTest {
             launched += requestCode
         }
 
-        override fun getActivityResultRegistry(): ActivityResultRegistry = this
+        override val activityResultRegistry: ActivityResultRegistry get() = this
     }
 
     @Before

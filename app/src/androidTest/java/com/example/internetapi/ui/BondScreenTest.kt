@@ -3370,7 +3370,7 @@ private fun <T> failedResponse(body: String, status: Int = 400): Response<T> =
 private class TestLifecycleOwner : LifecycleOwner {
     val registry = LifecycleRegistry(this)
 
-    override fun getLifecycle(): Lifecycle = registry
+    override val lifecycle: Lifecycle get() = registry
 }
 
 private class FakeBonds : BondApiHelper {

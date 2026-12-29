@@ -327,7 +327,7 @@ private fun account(id: Int, money: String, expense: String) =
 private class MainLifecycle : LifecycleOwner {
     private val registry = LifecycleRegistry(this)
 
-    override fun getLifecycle(): Lifecycle = registry
+    override val lifecycle: Lifecycle get() = registry
 
     /** Main thread only. */
     fun move(state: Lifecycle.State) {

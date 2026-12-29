@@ -2536,7 +2536,7 @@ private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.pauseAndResum
 private class TestLifecycle : LifecycleOwner {
     private val registry = LifecycleRegistry(this)
 
-    override fun getLifecycle(): Lifecycle = registry
+    override val lifecycle: Lifecycle get() = registry
 
     /** Main thread only. */
     fun move(state: Lifecycle.State) {
@@ -2557,7 +2557,7 @@ private class RecordingResultRegistry : ActivityResultRegistry(), ActivityResult
         launched += requestCode
     }
 
-    override fun getActivityResultRegistry(): ActivityResultRegistry = this
+    override val activityResultRegistry: ActivityResultRegistry get() = this
 }
 
 private fun <T> serverError(): Response<T> =

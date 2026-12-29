@@ -760,7 +760,7 @@ class DepositScreenCardsTest {
 private class CardsLifecycle : LifecycleOwner {
     val registry = LifecycleRegistry(this)
 
-    override fun getLifecycle(): Lifecycle = registry
+    override val lifecycle: Lifecycle get() = registry
 }
 
 /** The key which lets the server save a repeated request of one open form only once. */
