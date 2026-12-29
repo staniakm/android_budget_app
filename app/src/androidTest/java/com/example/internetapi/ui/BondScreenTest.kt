@@ -2918,7 +2918,9 @@ class BondScreenTest {
         if (expected) node.assertExists() else node.assertDoesNotExist()
     }
 
-    private fun field(label: Int): SemanticsMatcher = hasSetTextAction() and inForm(text(label))
+    // Not hasSetTextAction(): a disabled text field has no such action in newer Compose.
+    private fun field(label: Int): SemanticsMatcher =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and inForm(text(label))
 
     private fun inForm(value: String): SemanticsMatcher =
         hasText(value) and hasAnyAncestor(hasTestTag(BondTestTags.Form))
