@@ -251,7 +251,7 @@ class EdgeToEdgeTest {
      */
     private fun assertScrollingStartsBelowTopBars(safe: Rect) {
         composeRule.onAllNodes(vertical).fetchSemanticsNodes().forEach {
-            val top = it.boundsInWindow.top
+            val top = it.boundsOnScreen.top
             assertTrue("Scrolled area starts at y=$top, free area at y=${safe.top}", top >= safe.top - 1)
         }
     }
@@ -339,13 +339,13 @@ class EdgeToEdgeTest {
         val covered = nodes.filterNot { isInside(safe, it) }
         assertTrue(
             "Covered content, free area is y=${safe.top}..${safe.bottom}: " +
-                covered.joinToString { "${name(it)} at y=${it.boundsInWindow.top}..${it.boundsInWindow.bottom}" },
+                covered.joinToString { "${name(it)} at y=${it.boundsOnScreen.top}..${it.boundsOnScreen.bottom}" },
             covered.isEmpty()
         )
     }
 
     private fun assertInside(safe: Rect, what: String, node: SemanticsNode) {
-        val bounds = node.boundsInWindow
+        val bounds = node.boundsOnScreen
         // The whole height, so that a part cut off by the container does not pass.
         assertTrue(
             "$what at y=${bounds.top}..${bounds.bottom} (height ${node.size.height}), " +
@@ -354,9 +354,12 @@ class EdgeToEdgeTest {
         )
     }
 
-    /** The activities fill the screen, so window positions are screen positions. */
+    /** The visible bounds on the screen, also of a node in a window of its own, such as a dialog. */
+    private val SemanticsNode.boundsOnScreen
+        get() = boundsInWindow.translate(positionOnScreen - positionInWindow)
+
     private fun isInside(safe: Rect, node: SemanticsNode): Boolean {
-        val bounds = node.boundsInWindow
+        val bounds = node.boundsOnScreen
         return bounds.top >= safe.top - 1 && bounds.bottom <= safe.bottom + 1 &&
             bounds.left >= safe.left - 1 && bounds.right <= safe.right + 1
     }
