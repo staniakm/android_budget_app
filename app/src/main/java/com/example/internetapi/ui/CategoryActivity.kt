@@ -42,11 +42,6 @@ import com.example.internetapi.ui.viewModel.CategoryViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
-private object CategoryDefaults {
-    const val CardPadding = 16
-    const val CardInnerSpacing = 10
-}
-
 @AndroidEntryPoint
 class CategoryActivity : AppCompatActivity() {
     private val viewModel: CategoryViewModel by viewModels()
@@ -148,23 +143,28 @@ private fun CategoryCard(
     onClick: () -> Unit
 ) {
     AppCard(onClick = onClick) {
-        Column(
+        // The badge stands beside the name and the sums, which share one left edge.
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(CategoryDefaults.CardPadding.dp),
-            verticalArrangement = Arrangement.spacedBy(CategoryDefaults.CardInnerSpacing.dp)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            CategoryBadge(category.name, 36.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                CategoryBadge(category.name, 36.dp)
-                Text(text = category.name, style = MaterialTheme.typography.h6)
-            }
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                CategorySum("Miesiąc", formatMoney(category.monthSummary), Modifier.weight(1f))
-                CategorySum("Rok", formatMoney(category.yearSummary), Modifier.weight(1f))
+                Text(
+                    text = category.name,
+                    style = MaterialTheme.typography.subtitle1,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    CategorySum("Miesiąc", formatMoney(category.monthSummary), Modifier.weight(1f))
+                    CategorySum("Rok", formatMoney(category.yearSummary), Modifier.weight(1f))
+                }
             }
         }
     }
@@ -174,6 +174,6 @@ private fun CategoryCard(
 private fun CategorySum(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
         Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
+        Text(text = value, style = MaterialTheme.typography.body2, fontWeight = FontWeight.SemiBold)
     }
 }
