@@ -240,11 +240,17 @@ private fun BudgetHeader(
                 .padding(UpdateBudgetDefaults.CardPadding.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = budget.category,
-                style = MaterialTheme.typography.h6,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CategoryBadge(budget.category, 36.dp)
+                Text(
+                    text = budget.category,
+                    style = MaterialTheme.typography.h6,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeaderColumn(

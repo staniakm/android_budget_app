@@ -774,3 +774,7 @@ Status: DONE. Grey screen background under white cards in the light theme, empha
 ## TASK-53
 
 Status: DONE. Each category has its icon and a stable colour on the category list, budget and chart; a new one gets a letter. JVM and affected screen tests (23) pass.
+
+## TASK-54
+
+Status: DONE. Category badges on the budget edit and category details screens; category and account pickers are outlined fields; JVM and affected screen tests (31) pass.

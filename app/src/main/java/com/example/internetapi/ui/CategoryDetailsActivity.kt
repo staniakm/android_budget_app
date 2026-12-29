@@ -15,7 +15,6 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,6 +161,9 @@ internal fun CategoryDetailsScreen(
                 contentPadding = PaddingValues(AppSpacing.Screen),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Item)
             ) {
+                if (!title.isNullOrBlank()) {
+                    item { CategoryHeader(title) }
+                }
                 if (detailsResource?.status == Status.SUCCESS && items.isEmpty()) {
                     item { EmptyState("Brak zakupów w tym miesiącu") }
                 }
@@ -194,7 +196,6 @@ internal fun CategoryDetailsScreen(
             ?: emptyList()
         val isLoading = categoriesResource?.status == Status.LOADING
         var selected by remember(pendingChange.assortmentId) { mutableStateOf<CategoryName?>(null) }
-        var expanded by remember(pendingChange.assortmentId) { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { changeCategoryFor = null },
@@ -222,27 +223,18 @@ internal fun CategoryDetailsScreen(
                     } else if (categories.isEmpty()) {
                         Text(text = "Brak innych kategorii")
                     } else {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = selected?.name ?: "Wybierz kategorię",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { expanded = true }
-                                    .padding(12.dp),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            DropdownMenu(
-                                expanded = expanded,
-                                onDismissRequest = { expanded = false }
+                        SelectField(
+                            label = "Kategoria",
+                            value = selected?.name.orEmpty(),
+                            options = categories,
+                            onSelect = { selected = it }
+                        ) { category ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                categories.forEach { cat ->
-                                    DropdownMenuItem(onClick = {
-                                        selected = cat
-                                        expanded = false
-                                    }) {
-                                        Text(text = cat.name)
-                                    }
-                                }
+                                CategoryBadge(category.name, 28.dp)
+                                Text(text = category.name)
                             }
                         }
                     }
@@ -267,6 +259,22 @@ internal fun CategoryDetailsScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CategoryHeader(name: String) {
+    AppCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CategoryBadge(name, 36.dp)
+            Text(text = name, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 

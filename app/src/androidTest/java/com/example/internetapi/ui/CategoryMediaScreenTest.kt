@@ -1,5 +1,6 @@
 package com.example.internetapi.ui
 
+import android.view.KeyEvent
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,6 +28,9 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.internetapi.R
@@ -195,7 +199,7 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     @Test
-    fun rows_showNameAndPriceWithoutAHeading() {
+    fun rows_showNameAndPrice() {
         openScreen()
 
         listOf("Bread" to "4.20", "Milk" to "3.10").forEach { (name, price) ->
@@ -203,8 +207,36 @@ class CategoryDetailsScreenLayoutTest {
                 composeRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
             assertTrue(name, abs(centre(name) - centre(amount(price))) < composeRule.density.density * 24)
         }
-        composeRule.onNodeWithText("Food").assertDoesNotExist()
         composeRule.onNodeWithText("...").assertDoesNotExist()
+    }
+
+    @Test
+    fun header_showsTheBadgeAndNameOfTheCategoryAboveTheItems() {
+        openScreen()
+
+        assertHeader()
+        val name = composeRule.onNodeWithText("Food").fetchSemanticsNode().boundsInRoot
+        val item = composeRule.onNodeWithText("Bread").fetchSemanticsNode().boundsInRoot
+        assertTrue(name.bottom <= item.top)
+    }
+
+    @Test
+    fun header_staysWhileThereAreNoPurchases() {
+        categories.details = emptyList()
+        showScreen()
+        composeRule.awaitText(NO_PURCHASES)
+
+        assertHeader()
+        composeRule.onNodeWithText(NO_PURCHASES).assertIsDisplayed()
+    }
+
+    private fun assertHeader() {
+        composeRule.onNodeWithText("Food").assertIsDisplayed()
+        val name = composeRule.onNodeWithText("Food", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val badge = composeRule.onNodeWithTag("category-badge-Food", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("Badge $badge beside the name $name", badge.center.y > name.top && badge.center.y < name.bottom)
+        assertTrue("Badge $badge before the name $name", badge.right <= name.left)
     }
 
     @Test
@@ -236,7 +268,9 @@ class CategoryDetailsScreenLayoutTest {
 
         openDialogForMilk()
 
-        composeRule.onNode(inDialog(CHOOSE)).assertIsDisplayed()
+        composeRule.onNode(categoryField()).assertIsDisplayed()
+        assertEquals("", fieldText())
+        composeRule.onNodeWithText(CHOOSE).assertDoesNotExist()
         composeRule.onNode(inDialog(NOTE)).assertIsDisplayed()
         composeRule.onNode(inDialog("OK")).assertIsNotEnabled()
         listOf("Food", "Transport", "Chemia").forEach { composeRule.onNode(inDialog(it)).assertDoesNotExist() }
@@ -247,10 +281,43 @@ class CategoryDetailsScreenLayoutTest {
         openScreen()
         openDialogForMilk()
 
-        composeRule.onNode(inDialog(CHOOSE)).performClick()
+        composeRule.onNode(categoryField()).performClick()
 
         listOf("Transport", "Chemia").forEach { composeRule.onNode(inPopup(it)).assertIsDisplayed() }
         composeRule.onNode(inPopup("Food")).assertDoesNotExist()
+    }
+
+    @Test
+    fun field_opensTheListWhereverItIsTapped() {
+        openScreen()
+        openDialogForMilk()
+
+        listOf(0.05f, 0.5f, 0.95f).forEach { x ->
+            composeRule.onNode(categoryField()).performTouchInput { click(Offset(width * x, centerY)) }
+            composeRule.waitForIdle()
+            composeRule.onNode(inPopup("Transport")).assertIsDisplayed()
+            // Not Espresso: the focused window is the popup, which it cannot pick as a root.
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            composeRule.waitUntil(WAIT) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+            composeRule.onNode(isPopup()).assertDoesNotExist()
+            composeRule.onNode(categoryField()).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun listItems_haveTheBadgesOfTheirCategories() {
+        openScreen()
+        openDialogForMilk()
+
+        composeRule.onNode(categoryField()).performClick()
+
+        listOf("Transport", "Chemia").forEach { name ->
+            composeRule.onNode(
+                hasClickAction() and hasAnyDescendant(hasText(name)) and
+                    hasAnyDescendant(hasTestTag("category-badge-$name")) and hasAnyAncestor(isPopup()),
+                useUnmergedTree = true
+            ).assertExists()
+        }
     }
 
     @Test
@@ -258,7 +325,7 @@ class CategoryDetailsScreenLayoutTest {
         openScreen()
         openDialogForMilk()
 
-        composeRule.onNode(inDialog(CHOOSE)).performClick()
+        composeRule.onNode(categoryField()).performClick()
 
         fun top(name: String) = composeRule.onNode(inPopup(name)).fetchSemanticsNode().positionInRoot.y
         assertTrue(top("Transport") < top("Chemia"))
@@ -273,7 +340,8 @@ class CategoryDetailsScreenLayoutTest {
 
         choose("Transport")
 
-        composeRule.onNode(inDialog("Transport")).assertIsDisplayed()
+        assertEquals("Transport", fieldText())
+        composeRule.onNode(isPopup()).assertDoesNotExist()
         composeRule.onNode(inDialog("OK")).assertIsEnabled()
         assertTrue(categories.changes.isEmpty())
     }
@@ -286,7 +354,7 @@ class CategoryDetailsScreenLayoutTest {
         openDialogForMilk()
 
         composeRule.awaitText("Brak innych kategorii")
-        composeRule.onNode(inDialog(CHOOSE)).assertDoesNotExist()
+        composeRule.onNode(categoryField()).assertDoesNotExist()
         composeRule.onNode(inDialog("OK")).assertIsNotEnabled()
     }
 
@@ -385,6 +453,14 @@ class CategoryDetailsScreenLayoutTest {
 
     private fun inPopup(text: String) = hasText(text) and hasAnyAncestor(isPopup())
 
+    /** The read-only outlined field which picks the category. */
+    private fun categoryField() =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and hasText("Kategoria") and
+            hasAnyAncestor(isDialog())
+
+    private fun fieldText() =
+        composeRule.onNode(categoryField()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
     private fun openDialogForMilk() {
         composeRule.onAllNodesWithContentDescription(MORE_ACTIONS)[1].performClick()
         composeRule.onNodeWithText(CHANGE).performClick()
@@ -393,7 +469,7 @@ class CategoryDetailsScreenLayoutTest {
     }
 
     private fun choose(name: String) {
-        composeRule.onNode(inDialog(CHOOSE)).performClick()
+        composeRule.onNode(categoryField()).performClick()
         composeRule.onNode(inPopup(name)).performClick()
         composeRule.waitForIdle()
     }

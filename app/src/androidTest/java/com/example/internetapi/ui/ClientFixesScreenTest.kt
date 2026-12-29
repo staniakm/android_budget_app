@@ -48,6 +48,8 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.R
@@ -898,6 +900,37 @@ class ClientFixesInvoiceAccountDialogTest {
         composeRule.onNode(inDialog(money("12.00"))).assertIsDisplayed()
         composeRule.onNode(inDialog("31")).assertDoesNotExist()
     }
+
+    @Test
+    fun picker_isAFieldLabelledKontoWithTheCurrentAccount() {
+        openDialog()
+
+        composeRule.waitUntil(TIMEOUT) { composeRule.onAllNodes(accountField()).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.waitUntil(TIMEOUT) { fieldText() == "Main" }
+        composeRule.onNode(accountField()).assertIsDisplayed()
+    }
+
+    @Test
+    fun field_opensTheListWhereverItIsTappedAndShowsTheChosenAccount() {
+        openDialog()
+        composeRule.waitUntil(TIMEOUT) { dialogShows("Main") }
+
+        listOf(0.05f, 0.95f).forEach { x ->
+            composeRule.onNode(accountField()).performTouchInput { click(Offset(width * x, centerY)) }
+            composeRule.waitForText("Savings")
+            composeRule.onNode(hasText("Savings") and hasAnyAncestor(isPopup())).performClick()
+            composeRule.waitForIdle()
+            assertEquals("Savings", fieldText())
+            composeRule.onNode(isPopup()).assertDoesNotExist()
+        }
+    }
+
+    private fun accountField() =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText) and hasText("Konto") and
+            hasAnyAncestor(isDialog())
+
+    private fun fieldText() =
+        composeRule.onNode(accountField()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     private fun account(id: Int, name: String) =
         Account(id, name, BigDecimal("100.00"), BigDecimal.ZERO, BigDecimal.ZERO)

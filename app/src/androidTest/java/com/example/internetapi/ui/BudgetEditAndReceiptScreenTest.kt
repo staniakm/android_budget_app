@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.internetapi.R
@@ -97,6 +98,18 @@ class UpdateBudgetScreenTest {
         (0..1).forEach {
             assertTrue(maxOf(labels[it].right, values[it].right) <= minOf(labels[it + 1].left, values[it + 1].left))
         }
+    }
+
+    @Test
+    fun header_showsTheBadgeOfTheCategory() {
+        openScreen()
+
+        val badge = composeRule.onNodeWithTag("category-badge-Food", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val name = composeRule.bounds("Food")
+        assertTrue("Badge $badge beside the name $name", badge.center.y > name.top && badge.center.y < name.bottom)
+        assertTrue("Badge $badge before the name $name", badge.right <= name.left)
+        assertTrue(badge.bottom <= composeRule.bounds("Wydane").top)
     }
 
     @Test

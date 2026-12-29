@@ -1,5 +1,12 @@
 package com.example.internetapi.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.DropdownMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,5 +61,43 @@ internal fun EmptyState(message: String, modifier: Modifier = Modifier) {
         // Decorative, the message says it all.
         Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(40.dp), tint = color)
         Text(text = message, color = color, style = MaterialTheme.typography.body1, textAlign = TextAlign.Center)
+    }
+}
+
+/** A form field which opens a list of options on a tap anywhere on it. */
+@Composable
+internal fun <T> SelectField(
+    label: String,
+    value: String,
+    options: List<T>,
+    onSelect: (T) -> Unit,
+    option: @Composable (T) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(text = label) },
+            readOnly = true,
+            singleLine = true
+        )
+        // The read-only field consumes taps, so they are caught above it.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { expanded = true }
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { item ->
+                DropdownMenuItem(onClick = {
+                    onSelect(item)
+                    expanded = false
+                }) {
+                    option(item)
+                }
+            }
+        }
     }
 }

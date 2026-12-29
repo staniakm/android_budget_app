@@ -9,7 +9,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.AlertDialog
-import androidx.compose.material.Card
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -288,7 +286,6 @@ internal fun AccountOutcomeDetailsScreen(
         // Null until the user chooses, so the current account appears once the accounts load.
         var chosenId by remember(item) { mutableStateOf<Int?>(null) }
         val selected = accounts.firstOrNull { it.id == (chosenId ?: accountId) }
-        var expanded by remember(item) { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { accountToChange = null },
@@ -297,29 +294,13 @@ internal fun AccountOutcomeDetailsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text = item?.name.orEmpty())
                     Text(text = item?.let { formatMoney(it.price) }.orEmpty())
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { expanded = true },
-                            elevation = 2.dp
-                        ) {
-                            Text(
-                                text = selected?.name.orEmpty(),
-                                modifier = Modifier.padding(12.dp),
-                                style = MaterialTheme.typography.body1
-                            )
-                        }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            accounts.forEach { account ->
-                                DropdownMenuItem(onClick = {
-                                    chosenId = account.id
-                                    expanded = false
-                                }) {
-                                    Text(text = account.name)
-                                }
-                            }
-                        }
+                    SelectField(
+                        label = "Konto",
+                        value = selected?.name.orEmpty(),
+                        options = accounts,
+                        onSelect = { chosenId = it.id }
+                    ) { account ->
+                        Text(text = account.name)
                     }
                 }
             },
