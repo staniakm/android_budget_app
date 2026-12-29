@@ -14,7 +14,7 @@ The project rules (test and change committed separately, task tracking, test-fir
 
 ## Commands
 
-Build with **JDK 17**; the AGP 7.3 / Kotlin 1.7.10 / Gradle 7.4 stack does not support JDK 21. On this machine the default `JAVA_HOME` points to a JRE, so set it to a full JDK first:
+Build with **JDK 17** or newer. The stack is Gradle 9, AGP 9 (built-in Kotlin) and KSP; versions are in `gradle/libs.versions.toml`. On this machine the default `JAVA_HOME` points to a JRE, so set it to a full JDK first:
 
 ```bash
 export JAVA_HOME='C:\Users\Mariusz\.jdks\corretto-17.0.11'
@@ -31,8 +31,6 @@ export JAVA_HOME='C:\Users\Mariusz\.jdks\corretto-17.0.11'
 ./gradlew :app:connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=com.example.internetapi.ui.MutationFlowsInstrumentationTest
 ```
-
-Keep the `kapt.jvmargs` exports and `android.experimental.androidTest.useUnifiedTestPlatform=false` in `gradle.properties`; both are toolchain workarounds.
 
 ## Architecture
 

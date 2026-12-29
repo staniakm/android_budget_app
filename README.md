@@ -13,7 +13,7 @@ This is a Kotlin Android app that consumes data from the
 ## Environment Requirements
 
 - **JDK 17** (required and recommended for local development)
-- Android SDK / Android Studio compatible with `compileSdkVersion 33`
+- Android SDK / Android Studio compatible with the `compileSdk` set in `app/build.gradle`
 
 ## Build Verification
 
@@ -62,12 +62,6 @@ Recommended emulator profile for stable runs:
 - Android API 35
 - Medium Phone AVD
 - Clean snapshot or cold boot before CI-like execution
-
-If you hit a Unified Test Platform/protobuf crash in connected tests on AGP 7.x, use:
-
-```properties
-android.experimental.androidTest.useUnifiedTestPlatform=false
-```
 
 ## Notes
 

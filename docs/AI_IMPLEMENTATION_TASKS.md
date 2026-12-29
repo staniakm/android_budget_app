@@ -813,7 +813,7 @@ Shrink the code that the toolchain migration has to carry.
 
 ## TASK-56: Migrate the build toolchain (P1)
 
-**Status:** TODO
+**Status:** DONE. Gradle 9.9.4, AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.16, Hilt 2.61, version catalog. Compile, unit tests, lint and 322 screen tests on API 35 pass. `connectedDebugAndroidTest` was not run.
 
 ### Goal
 Move off Gradle 7.4, AGP 7.3.0, Kotlin 1.7.10 and kapt.
