@@ -7,7 +7,7 @@ import com.example.internetapi.api.Resource
 import com.example.internetapi.models.Status
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import okhttp3.ResponseBody
@@ -19,8 +19,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Response
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelDataFunctionTest {
@@ -28,17 +26,17 @@ class ViewModelDataFunctionTest {
     @get:Rule
     val instantTaskExecutorRule = InstantTaskExecutorRule()
 
-    private val mainThread = newSingleThreadContext("ViewModelDataFunctionTestMain")
+    // Runs nothing until told to, so no result can arrive before it is observed.
+    private val mainDispatcher = StandardTestDispatcher()
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(mainThread)
+        Dispatchers.setMain(mainDispatcher)
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        mainThread.close()
     }
 
     @Test
@@ -127,23 +125,12 @@ class ViewModelDataFunctionTest {
 
     private fun <T> LiveData<Resource<T>>.awaitEmissions(expectedCount: Int): List<Resource<T>> {
         val values = mutableListOf<Resource<T>>()
-        val latch = CountDownLatch(1)
-        val observer = object : Observer<Resource<T>> {
-            override fun onChanged(value: Resource<T>) {
-                if (value != null) {
-                    values += value
-                    if (values.size >= expectedCount) {
-                        latch.countDown()
-                        removeObserver(this)
-                    }
-                }
-            }
-        }
+        val observer = Observer<Resource<T>> { values += it }
 
         observeForever(observer)
-        val completed = latch.await(2, TimeUnit.SECONDS)
-        kotlin.runCatching { removeObserver(observer) }
-        assertTrue("Timed out waiting for LiveData emissions", completed)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        removeObserver(observer)
+        assertEquals(expectedCount, values.size)
         return values
     }
 }
