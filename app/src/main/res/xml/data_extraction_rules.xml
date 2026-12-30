@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. The server address is the only data the app keeps. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="accountSharedPreferences.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="accountSharedPreferences.xml" />
+    </device-transfer>
+</data-extraction-rules>
