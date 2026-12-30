@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.Intent
@@ -18,16 +20,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +73,7 @@ class UpdateBudgetActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     UpdateBudgetScreen(
                         viewModel = budgetViewModel,
@@ -103,12 +104,12 @@ internal fun UpdateBudgetScreen(
     budget: MonthBudget,
     onFinished: (UpdateBudgetResponse?) -> Unit,
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val failedUpdateBudgetMessage = stringResource(id = com.example.internetapi.R.string.error_failed_update_budget_data)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     val itemsLiveData = remember(budget.budgetId) { viewModel.getBudgetItems(budget.budgetId) }
@@ -142,7 +143,7 @@ internal fun UpdateBudgetScreen(
     val isLoadingItems = itemsResource?.status == Status.LOADING
     val isUpdating = updateResource?.status == Status.LOADING
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -247,7 +248,7 @@ private fun BudgetHeader(
                 CategoryBadge(budget.category, 36.dp)
                 Text(
                     text = budget.category,
-                    style = MaterialTheme.typography.h6,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -276,8 +277,8 @@ private fun BudgetHeader(
 @Composable
 private fun HeaderColumn(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
-        Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+        Text(text = value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

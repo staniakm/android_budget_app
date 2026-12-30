@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.ui.text.font.FontWeight
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
@@ -18,13 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +54,7 @@ class CategoryActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     CategoryScreen(
                         viewModel = viewModel,
@@ -77,7 +78,7 @@ internal fun CategoryScreen(
     viewModel: CategoryViewModel,
     onOpenDetails: (Category) -> Unit
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var refreshKey by remember { mutableStateOf(0) }
@@ -85,10 +86,10 @@ internal fun CategoryScreen(
     val categoriesResource = observeResource(categoriesLiveData)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -154,7 +155,7 @@ private fun CategoryCard(
             ) {
                 Text(
                     text = category.name,
-                    style = MaterialTheme.typography.subtitle1,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -169,7 +170,7 @@ private fun CategoryCard(
 @Composable
 private fun CategorySum(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
-        Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, style = MaterialTheme.typography.body2, fontWeight = FontWeight.SemiBold)
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }

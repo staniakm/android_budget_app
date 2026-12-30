@@ -1,9 +1,12 @@
 package com.example.internetapi.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.TopAppBar
-import androidx.compose.material.IconButton
-import androidx.compose.material.Icon
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Lock
@@ -33,11 +36,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +74,7 @@ class MainActivity : ComponentActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     MainScreen(shouldLoadMenu = ::shouldLoadMenu, accountViewModel = accountViewModel)
                 }
@@ -102,6 +104,7 @@ fun <T> observeResource(liveData: LiveData<Resource<T>>?): Resource<T>? {
     return resource
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MainScreen(
     shouldLoadMenu: () -> Boolean,
@@ -127,7 +130,15 @@ internal fun MainScreen(
             TopAppBar(
                 title = { Text(text = stringResource(id = R.string.app_name)) },
                 // The same colour as the action bar of the other screens.
-                backgroundColor = with(MaterialTheme.colors) { if (isLight) primary else background },
+                colors = with(MaterialTheme.colorScheme) {
+                    val isLight = background.luminance() > 0.5f
+                    val content = if (isLight) onPrimary else onBackground
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isLight) primary else background,
+                        titleContentColor = content,
+                        actionIconContentColor = content
+                    )
+                },
                 actions = {
                     IconButton(onClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Ustawienia")
@@ -148,7 +159,7 @@ internal fun MainScreen(
             if (!showMainMenu) {
                 Text(
                     text = "Ustaw adres serwera w Ustawieniach, aby odblokować menu.",
-                    style = MaterialTheme.typography.body1
+                    style = MaterialTheme.typography.bodyLarge
                 )
             } else {
                 accountViewModel?.let { MenuSummary(it) }
@@ -221,19 +232,19 @@ private fun MenuSummary(accountViewModel: AccountViewModel) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(text = "Saldo kont", style = MaterialTheme.typography.caption)
+            Text(text = "Saldo kont", style = MaterialTheme.typography.bodySmall)
             Text(
                 text = balance?.let(::formatMoney) ?: "—",
-                style = MaterialTheme.typography.h5,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = "Wydatki – ${monthSwitcherLabels(monthOffset = month).current}",
-                style = MaterialTheme.typography.caption
+                style = MaterialTheme.typography.bodySmall
             )
             Text(
                 text = spending?.takeIf { it.first == month }?.let { formatMoney(it.second) } ?: "—",
-                style = MaterialTheme.typography.h6,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -255,8 +266,8 @@ private fun MenuCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Decorative, the title names the tile.
-            Icon(painter = icon, contentDescription = null, tint = MaterialTheme.colors.primary)
-            Text(text = title, style = MaterialTheme.typography.subtitle1)
+            Icon(painter = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -267,7 +278,7 @@ private fun DisplayPreviewMenu() {
     InternetApiTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colors.background
+            color = MaterialTheme.colorScheme.background
         ) {
             MainScreen(shouldLoadMenu = { true }, accountViewModel = null)
         }

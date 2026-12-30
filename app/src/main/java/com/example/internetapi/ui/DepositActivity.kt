@@ -1,6 +1,9 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.Icon
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -18,20 +21,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Tab
-import androidx.compose.material.TabRow
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -82,7 +83,7 @@ class DepositActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     DepositScreen(depositViewModel, accountViewModel)
                 }
@@ -101,11 +102,11 @@ object DepositTestTags {
 internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel: AccountViewModel) {
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable { mutableStateOf(0) }
@@ -237,7 +238,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
         listOf(depositsResource, closedResource, accountsResource).any { it?.status == Status.LOADING }
 
     Scaffold(
-        scaffoldState = scaffoldState,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (!showForm && selectedTab == 0) {
                 val addLabel = stringResource(id = R.string.deposit_add)
@@ -279,7 +280,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    TabRow(selectedTabIndex = selectedTab) {
+                    PrimaryTabRow(selectedTabIndex = selectedTab) {
                         listOf(R.string.deposits_active, R.string.deposits_closed).forEachIndexed { index, label ->
                             Tab(
                                 selected = selectedTab == index,
@@ -355,7 +356,7 @@ internal fun DepositScreen(depositViewModel: DepositViewModel, accountViewModel:
 
 @Composable
 private fun DepositHeader(name: String, accountName: String?, amount: BigDecimal, annualRate: BigDecimal) {
-    Text(text = name, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
+    Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     Text(text = stringResource(id = R.string.deposit_summary, amount.asMoney(), formatPercent(annualRate)))
     accountName?.let { LabelValue(R.string.deposit_account, it) }
 }
@@ -422,10 +423,10 @@ private fun ProfitColumn(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        Text(text = stringResource(id = title), style = MaterialTheme.typography.subtitle2)
-        Text(text = stringResource(id = R.string.deposit_net_interest), style = MaterialTheme.typography.caption)
+        Text(text = stringResource(id = title), style = MaterialTheme.typography.titleSmall)
+        Text(text = stringResource(id = R.string.deposit_net_interest), style = MaterialTheme.typography.bodySmall)
         Text(text = netInterest.asMoney(), fontWeight = FontWeight.Bold)
-        Text(text = stringResource(id = payoutLabel), style = MaterialTheme.typography.caption)
+        Text(text = stringResource(id = payoutLabel), style = MaterialTheme.typography.bodySmall)
         Text(text = payout.asMoney())
     }
 }
@@ -478,7 +479,7 @@ private fun DepositFormContent(
             .padding(InvestmentDefaults.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
     ) {
-        Text(text = stringResource(id = R.string.deposit_add), style = MaterialTheme.typography.h5)
+        Text(text = stringResource(id = R.string.deposit_add), style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -511,9 +512,9 @@ private fun DepositFormContent(
         )
         SwitchRow(R.string.deposit_auto_renew, autoRenew, enabled, { autoRenew = it })
         SwitchRow(R.string.deposit_deduct, deductFromAccount, enabled, { deductFromAccount = it })
-        Text(text = stringResource(id = R.string.deposit_deduct_hint), style = MaterialTheme.typography.caption)
+        Text(text = stringResource(id = R.string.deposit_deduct_hint), style = MaterialTheme.typography.bodySmall)
 
-        error?.let { Text(text = it, color = MaterialTheme.colors.error) }
+        error?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
@@ -577,11 +578,11 @@ private fun CloseDepositDialog(
                 LabelValue(R.string.deposit_lost, deposit.lostNetInterest.asMoney(), bold = true)
                 Text(
                     text = stringResource(id = R.string.deposit_close_bank_hint),
-                    style = MaterialTheme.typography.caption
+                    style = MaterialTheme.typography.bodySmall
                 )
                 DecimalField(R.string.deposit_bank_interest, bankInterest, enabled) { bankInterest = it }
                 DecimalField(R.string.deposit_bank_tax, bankTax, enabled) { bankTax = it }
-                error?.let { Text(text = it, color = MaterialTheme.colors.error) }
+                error?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {

@@ -18,13 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,7 +50,7 @@ class InvoiceDetailsActivity : AppCompatActivity() {
 
         setContent {
             InternetApiTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     InvoiceDetailsScreen(
                         invoiceId = invoiceId,
                         viewModel = invoiceViewModel,
@@ -73,8 +72,6 @@ internal fun InvoiceDetailsScreen(
     shopName: String?,
     date: String?,
 ) {
-    val scaffoldState = rememberScaffoldState()
-
     var refreshKey by rememberSaveable(invoiceId) { mutableStateOf(0) }
     val liveData = remember(invoiceId, refreshKey) { viewModel.invoiceDetails(invoiceId) }
     val resource = observeResource(liveData)
@@ -83,7 +80,7 @@ internal fun InvoiceDetailsScreen(
     val status = resource?.status
     val isLoading = status == null || status == Status.LOADING
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()

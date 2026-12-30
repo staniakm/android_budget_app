@@ -1,6 +1,12 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.OutlinedButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.OutlinedButton
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
 import android.content.pm.ActivityInfo
@@ -21,24 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DismissDirection
-import androidx.compose.material.DismissValue
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.SwipeToDismiss
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberDismissState
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,7 +90,7 @@ class AccountOutcomeRegisterActivity : AppCompatActivity() {
 
         setContent {
             InternetApiTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AccountOutcomeRegisterScreen(
                         viewModel = viewModel,
                         accountId = accountId,
@@ -104,7 +104,7 @@ class AccountOutcomeRegisterActivity : AppCompatActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountOutcomeRegisterScreen(
     viewModel: AccountOutcomeViewModel,
@@ -113,11 +113,11 @@ internal fun AccountOutcomeRegisterScreen(
     failedToLoadShops: String,
     failedToCreateShop: String,
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var invoice by rememberSaveable { mutableStateOf<Invoice?>(null) }
@@ -260,7 +260,7 @@ internal fun AccountOutcomeRegisterScreen(
     }
 
     Scaffold(
-        scaffoldState = scaffoldState
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -296,21 +296,15 @@ internal fun AccountOutcomeRegisterScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(invoiceItems, key = { _, item -> item.timestamp }) { index, item ->
-                            val dismissState = rememberDismissState(
-                                confirmStateChange = { state ->
-                                    if (state == DismissValue.DismissedToStart) {
-                                        invoiceItems = invoiceItems.filterIndexed { i, _ -> i != index }
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                }
-                            )
+                            val dismissState = rememberSwipeToDismissBoxState()
 
-                            SwipeToDismiss(
+                            SwipeToDismissBox(
                                 state = dismissState,
-                                directions = setOf(DismissDirection.EndToStart),
-                                background = {
+                                enableDismissFromStartToEnd = false,
+                                onDismiss = {
+                                    invoiceItems = invoiceItems.filterIndexed { i, _ -> i != index }
+                                },
+                                backgroundContent = {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
@@ -320,7 +314,7 @@ internal fun AccountOutcomeRegisterScreen(
                                         Text(text = "Usuń", color = Color(0xFFB00020), fontWeight = FontWeight.Bold)
                                     }
                                 },
-                                dismissContent = {
+                                content = {
                                     InvoiceItemCard(item = item)
                                 }
                             )
@@ -440,15 +434,18 @@ internal fun AccountOutcomeRegisterScreen(
                             modifier = Modifier.heightIn(max = 240.dp)
                         ) {
                             shopSuggestions.forEach { shop ->
-                                DropdownMenuItem(onClick = {
-                                    selectedShop = shop
-                                    shopText = TextFieldValue(
-                                        text = shop.name,
-                                        selection = TextRange(shop.name.length)
-                                    )
-                                }) {
-                                    Text(text = shop.name)
-                                }
+                                DropdownMenuItem(
+                                    onClick = {
+                                        selectedShop = shop
+                                        shopText = TextFieldValue(
+                                            text = shop.name,
+                                            selection = TextRange(shop.name.length)
+                                        )
+                                    },
+                                    text = {
+                                        Text(text = shop.name)
+                                    }
+                                )
                             }
                         }
                     }
@@ -555,15 +552,18 @@ internal fun AccountOutcomeRegisterScreen(
                             modifier = Modifier.heightIn(max = 240.dp)
                         ) {
                             productSuggestions.forEach { item ->
-                                DropdownMenuItem(onClick = {
-                                    selectedItem = item
-                                    productText = TextFieldValue(
-                                        text = item.name,
-                                        selection = TextRange(item.name.length)
-                                    )
-                                }) {
-                                    Text(text = item.name)
-                                }
+                                DropdownMenuItem(
+                                    onClick = {
+                                        selectedItem = item
+                                        productText = TextFieldValue(
+                                            text = item.name,
+                                            selection = TextRange(item.name.length)
+                                        )
+                                    },
+                                    text = {
+                                        Text(text = item.name)
+                                    }
+                                )
                             }
                         }
                     }

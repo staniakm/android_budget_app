@@ -1,7 +1,9 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -23,13 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +66,7 @@ class AccountActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     AccountScreen(
                         viewModel = accountViewModel,
@@ -100,7 +101,7 @@ internal fun AccountScreen(
     onOpenDetails: (Account) -> Unit,
     onOpenEdit: (Account, androidx.activity.result.ActivityResultLauncher<Intent>) -> Unit
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -114,7 +115,7 @@ internal fun AccountScreen(
     val accountsResource = observeResource(accountsLiveData)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     // Nothing to read from the result: the list is reloaded on resume.
@@ -147,7 +148,7 @@ internal fun AccountScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -228,23 +229,23 @@ private fun AccountCard(
                 Text(
                     text = account.name,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.h6,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
                 IconButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = stringResource(id = com.example.internetapi.R.string.edit_account_btn_text),
-                        tint = MaterialTheme.colors.primary
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
 
             Column {
-                Text(text = "Stan konta", style = MaterialTheme.typography.caption)
+                Text(text = "Stan konta", style = MaterialTheme.typography.bodySmall)
                 Text(
                     text = formatMoney(account.moneyAmount),
-                    style = MaterialTheme.typography.h5,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -256,12 +257,12 @@ private fun AccountCard(
                 Text(
                     text = "Przychód: ${formatMoney(account.income)}",
                     color = incomeColor(),
-                    style = MaterialTheme.typography.body2
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
                     text = "Wydatki: ${formatMoney(account.expense)}",
                     color = outcomeColor(),
-                    style = MaterialTheme.typography.body2
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }

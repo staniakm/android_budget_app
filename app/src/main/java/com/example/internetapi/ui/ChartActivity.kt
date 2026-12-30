@@ -17,13 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +58,7 @@ class ChartActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     ChartScreen(viewModel = viewModel)
                 }
@@ -88,8 +87,6 @@ internal fun chartSlices(budgets: List<MonthBudget>): List<ChartSlice> {
 
 @Composable
 internal fun ChartScreen(viewModel: BudgetViewModel) {
-    val scaffoldState = rememberScaffoldState()
-
     var refreshKey by rememberSaveable { mutableStateOf(0) }
     val budgetsLiveData = remember(refreshKey) { viewModel.getBudgets() }
     val budgetsResource = observeResource(budgetsLiveData)
@@ -101,7 +98,7 @@ internal fun ChartScreen(viewModel: BudgetViewModel) {
         refreshKey += 1
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -188,10 +185,10 @@ private fun Donut(slices: List<ChartSlice>) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "Razem", style = MaterialTheme.typography.caption)
+            Text(text = "Razem", style = MaterialTheme.typography.bodySmall)
             Text(
                 text = formatMoney(slices.sumOf { it.spent }),
-                style = MaterialTheme.typography.h6,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -214,7 +211,7 @@ private fun LegendRow(slice: ChartSlice) {
             Text(
                 text = "${slice.percent}%",
                 modifier = Modifier.width(44.dp),
-                style = MaterialTheme.typography.caption
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }

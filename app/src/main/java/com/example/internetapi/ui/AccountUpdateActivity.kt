@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import com.example.internetapi.ui.theme.InternetApiTheme
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -13,13 +15,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.Button
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,7 @@ class AccountUpdateActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     AccountUpdateScreen(
                         account = acc,
@@ -103,7 +104,7 @@ private fun AccountUpdateScreen(
     val invalidAmountMessage = stringResource(id = R.string.error_invalid_amount)
     val failedUpdateAccountMessage = stringResource(id = R.string.error_failed_update_account_data)
 
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var requestKey by rememberSaveable(account.id) { mutableStateOf(0) }
@@ -116,7 +117,7 @@ private fun AccountUpdateScreen(
 
     fun show(message: String) {
         scope.launch {
-            scaffoldState.snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(message)
         }
     }
 
@@ -128,7 +129,7 @@ private fun AccountUpdateScreen(
         }
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

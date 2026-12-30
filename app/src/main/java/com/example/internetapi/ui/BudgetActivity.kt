@@ -1,7 +1,9 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.TextButton
-import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Box
 import com.example.internetapi.ui.theme.InternetApiTheme
 import com.example.internetapi.config.formatMoney
@@ -23,13 +25,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.Card
-import androidx.compose.material.LinearProgressIndicator
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +65,7 @@ class BudgetActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     BudgetScreen(
                         viewModel = viewModel,
@@ -90,7 +91,7 @@ internal fun BudgetScreen(
     viewModel: BudgetViewModel,
     onOpenUpdateBudget: (MonthBudget, androidx.activity.result.ActivityResultLauncher<Intent>) -> Unit
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     var refreshKey by rememberSaveable { mutableStateOf(0) }
@@ -115,7 +116,7 @@ internal fun BudgetScreen(
     }
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -146,7 +147,7 @@ internal fun BudgetScreen(
         }
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -261,8 +262,8 @@ private fun BudgetTotals(
 @Composable
 private fun TotalColumn(label: Int, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
-        Text(text = stringResource(id = label), style = MaterialTheme.typography.caption)
-        Text(text = value, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
+        Text(text = stringResource(id = label), style = MaterialTheme.typography.bodySmall)
+        Text(text = value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -290,25 +291,25 @@ private fun MonthBudgetCard(
                 Text(
                     text = budget.category,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.subtitle1,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(text = "${budget.percentage}%", style = MaterialTheme.typography.body2)
+                Text(text = "${budget.percentage}%", style = MaterialTheme.typography.bodyMedium)
             }
             LinearProgressIndicator(
-                progress = (budget.percentage.coerceIn(0, 100) / 100f),
+                progress = { budget.percentage.coerceIn(0, 100) / 100f },
                 modifier = Modifier.fillMaxWidth(),
                 color = progressColor
             )
             Text(
                 text = "${formatMoney(budget.spent)} z ${formatMoney(budget.planned)}",
-                style = MaterialTheme.typography.body2
+                style = MaterialTheme.typography.bodyMedium
             )
             if (spendIsOverPlanned) {
                 Text(
                     text = "Przekroczono o ${formatMoney(budget.spent - budget.planned)}",
                     color = outcomeColor(),
-                    style = MaterialTheme.typography.caption
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }

@@ -1,6 +1,8 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.Icon
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -19,16 +21,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Card
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +61,7 @@ class MediaActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     MediaScreen(
                         viewModel = viewModel,
@@ -84,7 +85,7 @@ internal fun MediaScreen(
     viewModel: MediaViewModel,
     onOpenDetails: (MediaType) -> Unit
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     val failedLoadMediaTypesMessage = stringResource(id = R.string.error_failed_load_media_types_data)
@@ -105,7 +106,7 @@ internal fun MediaScreen(
     val addResource = observeResource(addLiveData)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     LaunchedEffect(addResource?.status) {
@@ -132,7 +133,7 @@ internal fun MediaScreen(
     }
 
     Scaffold(
-        scaffoldState = scaffoldState,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(
@@ -173,7 +174,7 @@ internal fun MediaScreen(
             // a field without a text of its own overlap the title.
             text = {
                 Column {
-                    Text(text = addNewMediaTypeTitle, style = MaterialTheme.typography.subtitle1)
+                    Text(text = addNewMediaTypeTitle, style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
                         value = newMediaName,
                         onValueChange = { newMediaName = it },
@@ -215,7 +216,7 @@ private fun MediaTypeCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            style = MaterialTheme.typography.h6
+            style = MaterialTheme.typography.titleLarge
         )
     }
 }

@@ -1,5 +1,7 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.MoreVert
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -20,18 +22,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,7 +76,7 @@ class AccountOutcomeDetails : AppCompatActivity() {
 
         setContent {
             InternetApiTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AccountOutcomeDetailsScreen(
                         accountId = accountId,
                         name = name,
@@ -111,14 +112,14 @@ internal fun AccountOutcomeDetailsScreen(
     failedToLoadAccountInvoices: String,
     onOpenInvoiceDetails: (Long, String?, String) -> Unit,
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val missingAccountIdMessage = stringResource(id = R.string.error_missing_account_id)
     val successInvoiceUpdatedMessage = stringResource(id = R.string.success_invoice_account_updated)
     val failedUpdateInvoiceAccountMessage = stringResource(id = R.string.error_failed_update_invoice_account)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable(accountId) { mutableStateOf(0) }
@@ -199,7 +200,7 @@ internal fun AccountOutcomeDetailsScreen(
         deleteResource?.status == Status.LOADING ||
         updateAccountResource?.status == Status.LOADING
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -220,11 +221,11 @@ internal fun AccountOutcomeDetailsScreen(
                         ) {
                             Text(
                                 text = stringResource(id = R.string.outcome),
-                                style = MaterialTheme.typography.caption
+                                style = MaterialTheme.typography.bodySmall
                             )
                             Text(
                                 text = outcome,
-                                style = MaterialTheme.typography.h5,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -353,18 +354,24 @@ private fun AccountInvoiceRow(
                     )
                 }
                 DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                    DropdownMenuItem(onClick = {
-                        showActions = false
-                        onDelete()
-                    }) {
-                        Text(text = stringResource(id = R.string.delete_action))
-                    }
-                    DropdownMenuItem(onClick = {
-                        showActions = false
-                        onChangeAccount()
-                    }) {
-                        Text(text = stringResource(id = R.string.change_account))
-                    }
+                    DropdownMenuItem(
+                        onClick = {
+                            showActions = false
+                            onDelete()
+                        },
+                        text = {
+                            Text(text = stringResource(id = R.string.delete_action))
+                        }
+                    )
+                    DropdownMenuItem(
+                        onClick = {
+                            showActions = false
+                            onChangeAccount()
+                        },
+                        text = {
+                            Text(text = stringResource(id = R.string.change_account))
+                        }
+                    )
                 }
             }
         }

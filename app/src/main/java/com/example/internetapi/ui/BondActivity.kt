@@ -1,6 +1,9 @@
 package com.example.internetapi.ui
 
-import androidx.compose.material.Icon
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -19,19 +22,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Tab
-import androidx.compose.material.TabRow
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -90,7 +91,7 @@ class BondActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     BondScreen(bondViewModel, accountViewModel)
                 }
@@ -122,11 +123,11 @@ object BondTestTags {
 internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountViewModel) {
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable { mutableStateOf(0) }
@@ -360,7 +361,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
     }
 
     Scaffold(
-        scaffoldState = scaffoldState,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (!showForm && ratesTarget == null && redeemBond == null && selectedTab == 0) {
                 val addLabel = stringResource(id = R.string.bond_add)
@@ -437,7 +438,7 @@ internal fun BondScreen(bondViewModel: BondViewModel, accountViewModel: AccountV
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    TabRow(selectedTabIndex = selectedTab) {
+                    PrimaryTabRow(selectedTabIndex = selectedTab) {
                         listOf(
                             R.string.bonds_tab_active to BondTestTags.ActiveTab,
                             R.string.bonds_tab_closed to BondTestTags.ClosedTab
@@ -526,7 +527,7 @@ private fun BondCard(
     onDelete: () -> Unit
 ) {
     InvestmentCard {
-        Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
+        Text(text = bond.series, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
         if (!expanded) {
             LabelValue(R.string.bond_maturity_date, formatDay(bond.maturityDate))
@@ -619,7 +620,7 @@ private fun ClosedBondCard(
     onEditRates: () -> Unit
 ) {
     InvestmentCard {
-        Text(text = bond.series, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
+        Text(text = bond.series, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text(text = stringResource(id = R.string.bond_summary, bond.quantity, bond.nominalValue.asMoney()))
         LabelValue(R.string.deposit_account, accountName)
         LabelValue(R.string.bond_purchase_price, bond.purchasePrice.asMoney())
@@ -663,7 +664,7 @@ private fun PayoutRows(periods: List<BondPeriod>, expanded: Boolean, onToggle: (
                 settlement.grossInterest.asMoney(),
                 settlement.tax.asMoney()
             ),
-            style = MaterialTheme.typography.caption
+            style = MaterialTheme.typography.bodySmall
         )
     }
 }
@@ -728,7 +729,7 @@ private fun CurrentValueRow(valuation: BondValuation) {
 @Composable
 private fun EstimatedHint(valuation: BondValuation) {
     if (valuation.estimated) {
-        Text(text = stringResource(id = R.string.bond_estimated_hint), style = MaterialTheme.typography.caption)
+        Text(text = stringResource(id = R.string.bond_estimated_hint), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -737,18 +738,18 @@ private fun MissingRatesWarning(bond: BondDetails) {
     if (bond.missingRates.isNotEmpty()) {
         Text(
             text = stringResource(id = R.string.bond_missing_rates, bond.missingRates.joinToString(", ")),
-            color = MaterialTheme.colors.error
+            color = MaterialTheme.colorScheme.error
         )
     }
 }
 
 @Composable
 private fun RedemptionRows(redemption: BondRedemption) {
-    Text(text = stringResource(id = R.string.bond_if_redeemed_today), style = MaterialTheme.typography.subtitle2)
+    Text(text = stringResource(id = R.string.bond_if_redeemed_today), style = MaterialTheme.typography.titleSmall)
     if (!redemption.available) {
         Text(
             text = stringResource(id = R.string.bond_redemption_unavailable),
-            style = MaterialTheme.typography.caption
+            style = MaterialTheme.typography.bodySmall
         )
     }
     LabelValue(R.string.bond_deduction, redemption.deduction.asMoney())
@@ -828,9 +829,9 @@ private fun RatesFormContent(
         ) {
             Text(
                 text = stringResource(id = R.string.bond_rates_title, bond.series),
-                style = MaterialTheme.typography.h5
+                style = MaterialTheme.typography.headlineSmall
             )
-            Text(text = stringResource(id = R.string.bond_rates_hint), style = MaterialTheme.typography.caption)
+            Text(text = stringResource(id = R.string.bond_rates_hint), style = MaterialTheme.typography.bodySmall)
             bond.editablePeriods.forEach { period ->
                 DecimalField(
                     label = stringResource(id = R.string.bond_rate_period, period.number, formatDay(period.startDate)),
@@ -841,13 +842,13 @@ private fun RatesFormContent(
                 period.rateSource?.let {
                     Text(
                         text = stringResource(id = R.string.bond_rate_source_caption, rateSourceText(it)),
-                        style = MaterialTheme.typography.caption
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
         // Outside the scrolled part, so the error and the buttons are always visible.
-        error?.let { Text(text = it, color = MaterialTheme.colors.error) }
+        error?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
@@ -904,13 +905,13 @@ private fun RedeemFormContent(
         ) {
             Text(
                 text = stringResource(id = R.string.bond_redeem_title, bond.series),
-                style = MaterialTheme.typography.h5
+                style = MaterialTheme.typography.headlineSmall
             )
             // Scrolled, so that it never pushes the buttons off a small screen.
             if (blocked) {
                 Text(
                     text = stringResource(id = R.string.bond_redeem_check_closed),
-                    color = MaterialTheme.colors.error
+                    color = MaterialTheme.colorScheme.error
                 )
                 if (closedLoadFailed) {
                     OutlinedButton(onClick = onReload, modifier = Modifier.fillMaxWidth()) {
@@ -946,12 +947,12 @@ private fun RedeemFormContent(
             interestPaidSeparately(bond, redemptionDate ?: today)?.paymentDate?.let {
                 Text(
                     text = stringResource(id = R.string.bond_redeem_interest_hint, formatDay(it)),
-                    style = MaterialTheme.typography.caption
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
         // Outside the scrolled part, so the error and the buttons are always visible.
-        error?.let { Text(text = it, color = MaterialTheme.colors.error) }
+        error?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
@@ -1024,7 +1025,7 @@ private fun BondFormContent(
             .padding(InvestmentDefaults.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(InvestmentDefaults.ItemSpacing)
     ) {
-        Text(text = stringResource(id = R.string.bond_add), style = MaterialTheme.typography.h5)
+        Text(text = stringResource(id = R.string.bond_add), style = MaterialTheme.typography.headlineSmall)
         AccountSelector(
             accounts = accounts,
             selectedId = accountId,
@@ -1069,9 +1070,9 @@ private fun BondFormContent(
             onCheckedChange = { deductFromAccount = it },
             modifier = Modifier.testTag(BondTestTags.Deduct)
         )
-        Text(text = stringResource(id = R.string.bond_deduct_hint), style = MaterialTheme.typography.caption)
+        Text(text = stringResource(id = R.string.bond_deduct_hint), style = MaterialTheme.typography.bodySmall)
 
-        error?.let { Text(text = it, color = MaterialTheme.colors.error) }
+        error?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)

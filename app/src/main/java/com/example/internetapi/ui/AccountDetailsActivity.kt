@@ -1,9 +1,11 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.Icon
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.graphics.Color
@@ -26,19 +28,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +97,7 @@ class AccountDetailsActivity : AppCompatActivity() {
 
         setContent {
             InternetApiTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colors.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AccountDetailsScreen(
                         viewModel = accountViewModel,
                         accountId = accountId,
@@ -195,7 +196,7 @@ internal fun AccountDetailsScreen(
     onTransferMoney: (BigDecimal, Int) -> androidx.lifecycle.LiveData<com.example.internetapi.api.Resource<UpdateAccountResponse>>?,
     onAddIncome: (BigDecimal, LocalDate, String) -> androidx.lifecycle.LiveData<com.example.internetapi.api.Resource<List<AccountIncome>>>?,
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val missingAccountIdMessage = stringResource(id = R.string.error_missing_account_id)
@@ -207,7 +208,7 @@ internal fun AccountDetailsScreen(
     val invalidPriceOrAmountMessage = stringResource(id = R.string.error_invalid_price_or_amount)
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable(accountId) { mutableStateOf(0) }
@@ -336,7 +337,7 @@ internal fun AccountDetailsScreen(
         addIncomeResource?.status == Status.LOADING
 
     Scaffold(
-        scaffoldState = scaffoldState,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             Box {
                 FloatingActionButton(onClick = { showActions = true }) {
@@ -346,25 +347,34 @@ internal fun AccountDetailsScreen(
                     )
                 }
                 DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                    DropdownMenuItem(onClick = {
-                        showActions = false
-                        onOpenOutcomeRegister()
-                    }) {
-                        Text(text = stringResource(id = R.string.add_invoice))
-                    }
-                    DropdownMenuItem(onClick = {
-                        showActions = false
-                        showIncomeDialog = true
-                        incomeTypesKey += 1
-                    }) {
-                        Text(text = stringResource(id = R.string.add_income))
-                    }
-                    DropdownMenuItem(onClick = {
-                        showActions = false
-                        showTransferDialog = true
-                    }) {
-                        Text(text = stringResource(id = R.string.transfer_money))
-                    }
+                    DropdownMenuItem(
+                        onClick = {
+                            showActions = false
+                            onOpenOutcomeRegister()
+                        },
+                        text = {
+                            Text(text = stringResource(id = R.string.add_invoice))
+                        }
+                    )
+                    DropdownMenuItem(
+                        onClick = {
+                            showActions = false
+                            showIncomeDialog = true
+                            incomeTypesKey += 1
+                        },
+                        text = {
+                            Text(text = stringResource(id = R.string.add_income))
+                        }
+                    )
+                    DropdownMenuItem(
+                        onClick = {
+                            showActions = false
+                            showTransferDialog = true
+                        },
+                        text = {
+                            Text(text = stringResource(id = R.string.transfer_money))
+                        }
+                    )
                 }
             }
         }
@@ -396,10 +406,10 @@ internal fun AccountDetailsScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Column {
-                                    Text(text = "Saldo", style = MaterialTheme.typography.caption)
+                                    Text(text = "Saldo", style = MaterialTheme.typography.bodySmall)
                                     Text(
                                         text = shownBalance,
-                                        style = MaterialTheme.typography.h5,
+                                        style = MaterialTheme.typography.headlineSmall,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -470,7 +480,7 @@ internal fun AccountDetailsScreen(
             title = { Text(text = stringResource(id = R.string.dialog_title_add_account_income)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = accountName, style = MaterialTheme.typography.body1)
+                    Text(text = accountName, style = MaterialTheme.typography.bodyLarge)
                     DateField(date = LocalDate.of(selectedYear, selectedMonth, selectedDay)) {
                         selectedYear = it.year
                         selectedMonth = it.monthValue
@@ -497,12 +507,15 @@ internal fun AccountDetailsScreen(
                         }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             descriptions.forEach { incomeType ->
-                                DropdownMenuItem(onClick = {
-                                    selectedDescription = incomeType.name
-                                    expanded = false
-                                }) {
-                                    Text(text = incomeType.name)
-                                }
+                                DropdownMenuItem(
+                                    onClick = {
+                                        selectedDescription = incomeType.name
+                                        expanded = false
+                                    },
+                                    text = {
+                                        Text(text = incomeType.name)
+                                    }
+                                )
                             }
                         }
                     }
@@ -562,7 +575,7 @@ internal fun AccountDetailsScreen(
             title = { Text(text = stringResource(id = R.string.dialog_title_transfer_money)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = accountName, style = MaterialTheme.typography.body1)
+                    Text(text = accountName, style = MaterialTheme.typography.bodyLarge)
                     OutlinedTextField(
                         value = valueText,
                         onValueChange = { valueText = it },
@@ -592,12 +605,15 @@ internal fun AccountDetailsScreen(
                         }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             transferTargets.forEach { account ->
-                                DropdownMenuItem(onClick = {
-                                    chosenTargetId = account.id
-                                    expanded = false
-                                }) {
-                                    Text(text = account.name)
-                                }
+                                DropdownMenuItem(
+                                    onClick = {
+                                        chosenTargetId = account.id
+                                        expanded = false
+                                    },
+                                    text = {
+                                        Text(text = account.name)
+                                    }
+                                )
                             }
                         }
                     }
@@ -647,8 +663,8 @@ private fun SumColumn(
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp)
     ) {
-        Text(text = label, style = MaterialTheme.typography.caption)
-        Text(text = value, color = color, style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.SemiBold)
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+        Text(text = value, color = color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 

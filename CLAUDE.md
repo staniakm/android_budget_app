@@ -43,7 +43,7 @@ Single-module client for the [homeBudgetKotlinApi](https://github.com/staniakm/h
 - Each `api/XApiService.kt` holds the Retrofit interface, the `XApiHelper` interface and its `XApiHelperImpl`. A new API needs both the service and the helper registered in `di/AppModule.kt`.
 - ViewModels extend `ViewModelDataFunction` and wrap repository calls in `executeLiveDataList` / `executeLiveDataSingle`. Every call returns a **new** `LiveData<Resource<T>>` emitting LOADING, then SUCCESS or ERROR. ViewModels hold no screen state.
 
-**Screen pattern:** each screen is an Activity hosting Compose (Material 1). Queries are created with `remember(refreshKey) { viewModel.getX() }`, so incrementing `refreshKey` reloads. Mutations store the returned LiveData in nullable state. Both are read through `observeResource()`, which is defined in `ui/MainActivity.kt`, and results are handled in `LaunchedEffect`. Calling a ViewModel method directly in a composable body would fire a request on every recomposition.
+**Screen pattern:** each screen is an Activity hosting Compose (Material 3). Queries are created with `remember(refreshKey) { viewModel.getX() }`, so incrementing `refreshKey` reloads. Mutations store the returned LiveData in nullable state. Both are read through `observeResource()`, which is defined in `ui/MainActivity.kt`, and results are handled in `LaunchedEffect`. Calling a ViewModel method directly in a composable body would fire a request on every recomposition.
 
 **Navigation** uses Intents with string-keyed extras. Edit screens receive `Serializable` models and return a `"result"` extra through ActivityResult; read them with `getSerializableCompat` / `getSerializableExtraCompat` (`functions/BundleCompat.kt`).
 

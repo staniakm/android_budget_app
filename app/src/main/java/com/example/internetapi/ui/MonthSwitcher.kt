@@ -3,18 +3,17 @@ package com.example.internetapi.ui
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.IconButton
-import androidx.compose.material.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.ui.res.stringResource
 import com.example.internetapi.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +59,7 @@ fun UnifiedMonthSwitcher(
                 Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_month))
             }
             TextButton(onClick = onCurrent) {
-                Text(text = labels.current, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.button)
+                Text(text = labels.current, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
             }
             IconButton(onClick = onNext, enabled = !labels.isCurrentMonth) {
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_month))

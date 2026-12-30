@@ -1,7 +1,14 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import com.example.internetapi.config.formatQuantity
-import androidx.compose.material.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import com.example.internetapi.ui.theme.InternetApiTheme
@@ -21,21 +28,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DismissDirection
-import androidx.compose.material.DismissValue
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FloatingActionButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
-import androidx.compose.material.Scaffold
-import androidx.compose.material.SwipeToDismiss
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberDismissState
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,9 +83,9 @@ class MediaDetailsActivity : AppCompatActivity() {
 
         setContent {
             InternetApiTheme {
-                androidx.compose.material.Surface(
+                androidx.compose.material3.Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     MediaDetailsScreen(
                         viewModel = viewModel,
@@ -111,7 +112,7 @@ private data class PendingRemoval(
 )
 
 @Composable
-@OptIn(ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun MediaDetailsScreen(
     viewModel: MediaViewModel,
     mediaTypeId: Int,
@@ -121,11 +122,11 @@ internal fun MediaDetailsScreen(
     failedToRemoveMessage: String,
     removedMessage: String,
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable(mediaTypeId) { mutableStateOf(0) }
@@ -206,7 +207,7 @@ internal fun MediaDetailsScreen(
     val isLoading = usageResource?.status == Status.LOADING || addResource?.status == Status.LOADING || removeResource?.status == Status.LOADING
 
     Scaffold(
-        scaffoldState = scaffoldState,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(
@@ -234,26 +235,23 @@ internal fun MediaDetailsScreen(
                     item { EmptyState("Brak odczytów. Dodaj pierwszy przyciskiem +.") }
                 }
                 itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
-                    val dismissState = rememberDismissState(
-                        confirmStateChange = { state ->
-                            if (state == DismissValue.DismissedToStart || state == DismissValue.DismissedToEnd) {
-                                pendingRemoval = PendingRemoval(index = index, item = item)
-                                items = items.toMutableList().apply { removeAt(index) }
-                                removeId = item.id
-                                removeKey += 1
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                    )
+                    // Not saved: a reading restored after a failed removal would be removed again.
+                    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+                    val dismissState = remember {
+                        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold)
+                    }
 
-                    SwipeToDismiss(
+                    SwipeToDismissBox(
                         state = dismissState,
-                        directions = setOf(DismissDirection.EndToStart, DismissDirection.StartToEnd),
-                        background = {
+                        onDismiss = {
+                            pendingRemoval = PendingRemoval(index = index, item = item)
+                            items = items.toMutableList().apply { removeAt(index) }
+                            removeId = item.id
+                            removeKey += 1
+                        },
+                                                backgroundContent = {
                             // Not at rest: it would show through the rounded corners of the card.
-                            if (dismissState.dismissDirection != null) {
+                            if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -265,7 +263,7 @@ internal fun MediaDetailsScreen(
                                 }
                             }
                         },
-                        dismissContent = {
+                        content = {
                             val previous = items.getOrNull(index + 1)?.meterRead ?: BigDecimal.ZERO
                             MediaUsageCard(item = item, previous = previous)
                         }
@@ -347,11 +345,11 @@ private fun MediaUsageCard(
         ) {
             Text(
                 text = monthSwitcherLabels(java.time.LocalDate.of(item.year, item.month, 1), 0).current,
-                style = MaterialTheme.typography.subtitle1,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            Text(text = "Zużycie: ${formatQuantity(change)}", style = MaterialTheme.typography.body1)
-            Text(text = "Odczyt: ${formatQuantity(item.meterRead)}", style = MaterialTheme.typography.caption)
+            Text(text = "Zużycie: ${formatQuantity(change)}", style = MaterialTheme.typography.bodyLarge)
+            Text(text = "Odczyt: ${formatQuantity(item.meterRead)}", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

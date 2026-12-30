@@ -1,11 +1,13 @@
 package com.example.internetapi.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.lifecycle.LiveData
 import com.example.internetapi.api.Resource
 import com.example.internetapi.models.Assortment
-import androidx.compose.material.IconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.Icon
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.res.stringResource
 import com.example.internetapi.R
@@ -25,17 +27,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Card
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Surface
-import androidx.compose.material.Text
-import androidx.compose.material.TextButton
-import androidx.compose.material.rememberScaffoldState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,7 +75,7 @@ class CategoryDetailsActivity : AppCompatActivity() {
             InternetApiTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colors.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     CategoryDetailsScreen(
                         viewModel = viewModel,
@@ -98,11 +99,11 @@ internal fun CategoryDetailsScreen(
     categoryId: Int,
     title: String?
 ) {
-    val scaffoldState = rememberScaffoldState()
+    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun showMessage(message: String) {
-        scope.launch { scaffoldState.snackbarHostState.showSnackbar(message) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     var refreshKey by rememberSaveable(categoryId) { mutableStateOf(0) }
@@ -141,7 +142,7 @@ internal fun CategoryDetailsScreen(
         }
     }
 
-    Scaffold(scaffoldState = scaffoldState) { innerPadding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -206,7 +207,7 @@ internal fun CategoryDetailsScreen(
                     Text(text = pendingChange.name)
                     Text(
                         text = "Przeniesie też wcześniejsze zakupy tego produktu.",
-                        style = MaterialTheme.typography.caption
+                        style = MaterialTheme.typography.bodySmall
                     )
 
                     if (isLoading) {
@@ -271,7 +272,7 @@ private fun CategoryHeader(name: String) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             CategoryBadge(name, 36.dp)
-            Text(text = name, style = MaterialTheme.typography.h6, fontWeight = FontWeight.SemiBold)
+            Text(text = name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -305,12 +306,15 @@ private fun CategoryDetailOverflowMenu(onChangeCategory: () -> Unit) {
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            DropdownMenuItem(onClick = {
-                expanded = false
-                onChangeCategory()
-            }) {
-                Text(text = "Zmień kategorię")
-            }
+            DropdownMenuItem(
+                onClick = {
+                    expanded = false
+                    onChangeCategory()
+                },
+                text = {
+                    Text(text = "Zmień kategorię")
+                }
+            )
         }
     }
 }

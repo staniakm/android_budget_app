@@ -2,7 +2,7 @@
 
 ## Project Snapshot
 
-- Project: Android app (`InternetApi`) using Kotlin + Hilt + Compose (Material 1).
+- Project: Android app (`InternetApi`) using Kotlin + Hilt + Compose (Material 3).
 - Most former Activity XML screens were migrated to Compose.
 - Build requires JDK 17 and is validated with it in this environment (`:app:compileDebugKotlin` passes).
 

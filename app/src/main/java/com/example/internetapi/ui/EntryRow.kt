@@ -5,9 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,8 +33,8 @@ internal fun EntryRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             leading()
-            Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.body1)
-            Text(text = amount, color = amountColor, style = MaterialTheme.typography.body1, fontWeight = FontWeight.SemiBold)
+            Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(text = amount, color = amountColor, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             trailing?.invoke()
         }
     }
@@ -43,5 +42,5 @@ internal fun EntryRow(
 
 @Composable
 internal fun DayHeader(date: String) {
-    Text(text = formatDay(date), style = MaterialTheme.typography.subtitle2)
+    Text(text = formatDay(date), style = MaterialTheme.typography.titleSmall)
 }

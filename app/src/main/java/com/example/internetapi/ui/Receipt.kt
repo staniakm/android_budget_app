@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Card
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -25,15 +25,15 @@ internal fun ProductRow(name: String, total: BigDecimal, quantity: BigDecimal, p
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.body1)
-                Text(text = formatMoney(total), style = MaterialTheme.typography.body1, fontWeight = FontWeight.SemiBold)
+                Text(text = name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(text = formatMoney(total), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
             Text(
                 text = "${formatQuantity(quantity)} × ${formatMoney(price)}",
-                style = MaterialTheme.typography.caption
+                style = MaterialTheme.typography.bodySmall
             )
             if (discount.signum() != 0) {
-                Text(text = "Rabat: ${formatMoney(discount)}", style = MaterialTheme.typography.caption)
+                Text(text = "Rabat: ${formatMoney(discount)}", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -46,15 +46,15 @@ internal fun ReceiptHeader(shopName: String?, date: String?, total: BigDecimal?)
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             if (!shopName.isNullOrBlank()) {
-                Text(text = shopName, style = MaterialTheme.typography.h6)
+                Text(text = shopName, style = MaterialTheme.typography.titleLarge)
             }
             if (date != null) {
-                Text(text = formatDay(date), style = MaterialTheme.typography.caption)
+                Text(text = formatDay(date), style = MaterialTheme.typography.bodySmall)
             }
             if (total != null) {
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(text = "Razem", modifier = Modifier.weight(1f), style = MaterialTheme.typography.subtitle1)
-                    Text(text = formatMoney(total), style = MaterialTheme.typography.h6, fontWeight = FontWeight.Bold)
+                    Text(text = "Razem", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(text = formatMoney(total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
             }
         }
