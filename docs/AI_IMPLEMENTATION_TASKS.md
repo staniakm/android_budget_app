@@ -913,7 +913,7 @@ Replace dependencies that no longer move forward.
 
 ## TASK-61: Project hygiene (P3, optional)
 
-**Status:** DONE. `.github/workflows/ci.yml` compiles, runs unit tests and lint on `main`; backup and device transfer keep only the server address. A racing view model test is fixed. Local run passes; the workflow has not run on GitHub yet (needs a push).
+**Status:** DONE. `.github/workflows/ci.yml` compiles, runs unit tests and lint on `main`; backup and device transfer keep only the server address. A racing view model test is fixed. Local run passes; the first run on GitHub (commit adb1d94) succeeded.
 
 ### Goal
 Catch regressions automatically and control what gets backed up.
