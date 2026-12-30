@@ -67,14 +67,14 @@ internal fun categoryStyle(name: String): CategoryStyle {
 }
 
 @Composable
-internal fun CategoryBadge(name: String, size: Dp) {
+internal fun CategoryBadge(name: String, size: Dp, color: Color = categoryStyle(name).color) {
     val style = categoryStyle(name)
     Box(
         modifier = Modifier
             // Decorative, the name is always next to it.
             .clearAndSetSemantics { testTag = "category-badge-$name" }
             .size(size)
-            .background(style.color, CircleShape),
+            .background(color, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         val icon = style.icon

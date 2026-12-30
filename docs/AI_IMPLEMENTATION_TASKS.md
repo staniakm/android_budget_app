@@ -935,7 +935,7 @@ Catch regressions automatically and control what gets backed up.
 
 ## TASK-63: Make the chart readable (P3, later)
 
-**Status:** TODO
+**Status:** DONE. Slices and legend rows are selectable, the middle of the donut names the selected category, and the chart has its own palette by position. Unit tests, lint and 26 affected screen tests pass. Not checked by eye on a phone.
 
 ### Goal
 It is hard to tell which part of the donut belongs to which category.
